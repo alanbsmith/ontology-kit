@@ -66,7 +66,11 @@ export function nodeLabel(n: OkbNode): string {
 /** Every name-like field a node can be looked up by (a quote's text counts: its id has a random tag). */
 function lookupNames(n: OkbNode): string[] {
   // A hand-edited file can hold a number or object here; those can't be looked up by name, and must not reach key().
-  return ["name", "text", "title", "quote"].map((f) => (n as unknown as Record<string, unknown>)[f]).filter((v): v is string => typeof v === "string" && v !== "");
+  // Positions are fixed (name, text, title, quote): callers slice the first two, so a missing field stays as "".
+  return ["name", "text", "title", "quote"].map((f) => {
+    const v = (n as unknown as Record<string, unknown>)[f];
+    return typeof v === "string" ? v : "";
+  });
 }
 
 export { isRelationship };
