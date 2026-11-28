@@ -223,10 +223,12 @@ jobs:
           done
 
   # Needs the repository write access that the publish job must not have, and nothing else.
+  # An alpha gets no GitHub release: a release needs a tag, and alphas are not tagged (npm and its provenance
+  # record are the alpha's only trace, and one alpha version is exactly one commit).
   github-release:
     name: Create the GitHub release
     needs: [verify, pack, publish]
-    if: needs.verify.outputs.dry-run != 'true'
+    if: needs.verify.outputs.dry-run != 'true' && needs.verify.outputs.alpha != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -236,8 +238,6 @@ jobs:
       TAG: ${{ needs.verify.outputs.tag }}
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      ALPHA: ${{ needs.verify.outputs.alpha }}
-      SHA: ${{ github.sha }}
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -247,12 +247,6 @@ jobs:
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "Release $TAG already exists; leaving it."
-            exit 0
-          fi
-          if [ "$ALPHA" = true ]; then
-            # The alpha's tag doesn't exist yet: create it on the built commit. A tag made with the workflow's
-            # token starts no other workflow, so this doesn't re-trigger the release.
-            gh release create "$TAG" tarballs/*.tgz --target "$SHA" --title "$TAG" --generate-notes --prerelease
             exit 0
           fi
           prerelease=""
