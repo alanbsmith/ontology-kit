@@ -201,11 +201,13 @@ export function releaseVerify(dir: string) {
 }
 
 /** `okb export`: the graph, as text. The format follows --out's extension when --format is left out. */
-export function exportOntology(ont: Ontology, o: { format?: string; out?: string; schema?: boolean; noInherited?: boolean; noRules?: boolean; includeUnverified?: boolean }) {
+export function exportOntology(ont: Ontology, o: { format?: string; out?: string; schema?: boolean; noInherited?: boolean; noRules?: boolean; includeUnverified?: boolean; style?: string }) {
   const fmt = o.format ?? (o.out?.endsWith(".cypher") || o.out?.endsWith(".cql") ? "cypher" : "json");
   if (!["json", "cypher"].includes(fmt)) throw new OkbError("--format must be json or cypher.");
+  if (o.style !== undefined && !["batched", "simple"].includes(o.style)) throw new OkbError("--style must be batched or simple.");
+  if (o.style !== undefined && fmt !== "cypher") throw new OkbError("--style only applies to --format cypher.");
   const graph = exportGraph(ont, { inherited: !o.noInherited, schema: o.schema, rules: !o.noRules, unverified: o.includeUnverified });
-  return { fmt, graph, text: fmt === "cypher" ? toCypher(graph) : JSON.stringify(graph, null, 2) + "\n" };
+  return { fmt, graph, text: fmt === "cypher" ? toCypher(graph, { style: o.style as "batched" | "simple" | undefined }) : JSON.stringify(graph, null, 2) + "\n" };
 }
 
 /** `okb instance set`: move to other classes, assign values, change the description, in that order. */

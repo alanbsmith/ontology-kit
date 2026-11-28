@@ -86,7 +86,8 @@ describe("edge properties", () => {
     const r = g.relationships.find((x) => x.type === "RECOMMENDED_OVER")!;
     assert.equal(r.properties.condition, "capture 2 togglable states");
     assert.equal(r.properties.rule, rule);
-    assert.match(toCypher(g), /\[:RECOMMENDED_OVER \{condition: "capture 2 togglable states", rule: "rule\.[^"]+", classLevel: true\}\]/);
+    assert.match(toCypher(g), /MERGE \(a\)-\[r:RECOMMENDED_OVER\]->\(b\) SET r = row\.props;/);
+    assert.match(toCypher(g, { style: "simple" }), /\[:RECOMMENDED_OVER \{condition: "capture 2 togglable states", rule: "rule\.[^"]+", classLevel: true\}\]/);
   });
 
   it("carries edge properties onto inherited instance links in export", async () => {
@@ -136,7 +137,7 @@ describe("export: rules", () => {
     const has = (type: string, from: string, to: string) => g.relationships.some((x) => x.type === type && x.from === from && x.to === to);
     assert.ok(has("CITES", rule, loc.id) && has("PART_OF", loc.id, src.id));
     assert.ok(has("GOVERNS", rule, "c.button"), "to the OkbClass node, with --with-schema");
-    assert.match(toCypher(g), /CREATE \(:OkbRule \{okbId: "rule\./);
+    assert.match(toCypher(g, { style: "simple" }), /CREATE \(:OkbRule \{okbId: "rule\./);
     assert.ok(!exportGraph(ont).relationships.some((x) => x.type === "GOVERNS"), "no class nodes to point at without the schema");
   });
 

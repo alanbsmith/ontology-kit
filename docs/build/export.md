@@ -43,17 +43,22 @@ cat coffee.cypher
 ```text
 Wrote coffee.cypher: 1 nodes, 0 relationships (cypher).
 // Coffee Shop: exported by okb (meta-KB 2.6.3)
-// Every node carries okbId. To re-import, first run: MATCH (n) WHERE n.okbId IS NOT NULL DETACH DELETE n;
+// Every node carries the OkbNode label and okbId, and MERGE matches on them, so you can run this script again without clearing the database. Neptune has no constraints: drop the first statement there.
 
-CREATE (:Latte:Espresso:Drink {okbId: "i.house-latte-x7q2mw", name: "House Latte", size: "medium"});
+CREATE CONSTRAINT okb_id_unique IF NOT EXISTS FOR (n:OkbNode) REQUIRE n.okbId IS UNIQUE;
+
+UNWIND [
+  {okbId: "i.house-latte-x7q2mw", name: "House Latte", size: "medium"}
+] AS row MERGE (n:OkbNode {okbId: row.okbId}) SET n = row, n:Latte:Espresso:Drink;
 ```
 
-House Latte is one node with three labels: its class, the class above it and the class above that. That's how a graph database says "a kind of".
+House Latte is one node with three class labels (its class, the class above it and the class above that), plus `OkbNode`, which every node gets. That's how a graph database says "a kind of". The first statement is a uniqueness constraint on `okbId`, which also gives each lookup an index. The nodes and relationships follow in `UNWIND` batches of up to 500 rows, one batch series per label set and per relationship type.
 
 ## Options
 
 ```bash
-okb export --format cypher --out wine.cypher        # openCypher CREATE script (Neo4j, Memgraph, Neptune)
+okb export --format cypher --out wine.cypher        # openCypher script (Neo4j, Memgraph, Neptune) you can load again
+okb export --format cypher --style simple --out wine.cypher  # one CREATE per node and edge, for reading or an empty database
 okb export --out wine.json                          # {nodes: [{id, labels, properties}], relationships: [{type, from, to, properties}]}
 okb export --with-schema --out wine-full.json       # also the class graph: (:OkbClass) nodes, IS_A, INSTANCE_OF, class-level values
 okb export --no-inherited ...                       # don't copy fixed class values onto instances
@@ -80,4 +85,26 @@ The export format is `okb-export/2`. Version 1 had no rules, so every node in it
 
 ## Load it
 
-Run the `.cypher` script in your graph database's query tool. Its header gives the statement that clears an earlier import first, so you can load again after a change. The JSON export gives each node an `id`, its `labels` and its `properties`, and each relationship a `type`, `from`, `to` and `properties`, for an app or an importer of your own.
+Run the `.cypher` script in your graph database's query tool, or pipe it to `cypher-shell`:
+
+```bash
+cypher-shell -f coffee.cypher
+```
+
+The default script is **idempotent**. Nodes are `MERGE`d on `okbId` and relationships on their two ends and type, and every property is set from the export, so loading it a second time, or after you change the ontology, gives the same graph with the new values and no clearing step. It doesn't remove nodes or relationships you've since deleted from the ontology. To drop those, clear the earlier import first: `MATCH (n:OkbNode) DETACH DELETE n;`. Two relationships with the same type and the same ends merge into one.
+
+`--style simple` writes one `CREATE` per node and one `MATCH ... CREATE` per relationship, with no constraint and no label on the lookups. It's easier to read, so use it for a small ontology or to teach what the export means. It isn't safe to load twice, because each load adds the nodes again, and it slows down quickly as the ontology grows, since each relationship scans every node. Neptune and other engines without constraint support need it or a copy of the default script without its first statement. Memgraph writes the constraint differently: `CREATE CONSTRAINT ON (n:OkbNode) ASSERT n.okbId IS UNIQUE;`.
+
+### How long it takes
+
+Measured with `cypher-shell -f` against a local Neo4j 2026.07.1 on an Apple silicon laptop, as wall-clock time for the whole command, so it includes about a second of `cypher-shell` startup. The 5,000-node knowledge base comes from the scale benchmark's generator (`packages/okb/scripts/bench-scale.ts`) with two relationship values per instance: 4,946 instance nodes and 9,889 relationships.
+
+| Export                                  | Script           | Load into an empty database | Load again             |
+| --------------------------------------- | ---------------- | --------------------------- | ---------------------- |
+| Wine example (9 nodes, 5 relationships) | default          | about 1 s                   | about 1 s, same counts |
+| 5,000-node KB                           | default          | 8 s                         | 3 to 5 s, same counts  |
+| 5,000-node KB                           | `--style simple` | 85 s                        | not safe               |
+
+One run each, so read them as rough. The 50,000-node case from the benchmark wasn't loaded.
+
+The JSON export gives each node an `id`, its `labels` and its `properties`, and each relationship a `type`, `from`, `to` and `properties`, for an app or an importer of your own.

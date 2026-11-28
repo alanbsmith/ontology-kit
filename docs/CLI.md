@@ -774,6 +774,7 @@ $ okb export --format cypher --out wine.cypher
 | --- | --- | --- |
 | `--format` | json or cypher | The output format. Defaults to json. |
 | `--out` | path | Write to this file instead of printing. |
+| `--style` | batched or simple | For cypher: batched (default) is a constraint plus UNWIND/MERGE batches you can load again; simple is one readable CREATE per node and edge, for an empty database. |
 | `--with-schema` | flag | Include classes and slots, not only instances. |
 | `--no-inherited` | flag | Leave out values an instance inherits from its class. |
 | `--no-rules` | flag | Leave out extracted rules. |

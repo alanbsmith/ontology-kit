@@ -111,16 +111,17 @@ export const reviewing: Command[] = [
         args: [
           ["--format", "json or cypher", "The output format. Defaults to json."],
           ["--out", "path", "Write to this file instead of printing."],
+          ["--style", "batched or simple", "For cypher: batched (default) is a constraint plus UNWIND/MERGE batches you can load again; simple is one readable CREATE per node and edge, for an empty database."],
           ["--with-schema", "flag", "Include classes and slots, not only instances."],
           ["--no-inherited", "flag", "Leave out values an instance inherits from its class."],
           ["--no-rules", "flag", "Leave out extracted rules."],
           ["--include-unverified", "flag", "Include rules and quotes that haven't been verified."],
         ],
-        options: { format: str, out: str, "with-schema": bool, "no-inherited": bool, "no-rules": bool, "include-unverified": bool },
+        options: { format: str, out: str, style: str, "with-schema": bool, "no-inherited": bool, "no-rules": bool, "include-unverified": bool },
         cheat: { example: "okb export --format cypher --out wine.cypher", description: "Export for a graph database" },
         run: (ctx) => {
           const o = ctx.opts;
-          const { fmt, graph, text } = exportOntology(ctx.load(), { format: o.format, out: o.out, schema: o["with-schema"], noInherited: o["no-inherited"], noRules: o["no-rules"], includeUnverified: o["include-unverified"] });
+          const { fmt, graph, text } = exportOntology(ctx.load(), { format: o.format, out: o.out, style: o.style, schema: o["with-schema"], noInherited: o["no-inherited"], noRules: o["no-rules"], includeUnverified: o["include-unverified"] });
           if (o.out) {
             ctx.write(o.out, text);
             ctx.print(renderExportWritten(o.out, graph, fmt));

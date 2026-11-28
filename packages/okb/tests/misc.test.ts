@@ -208,9 +208,14 @@ describe("worked example", () => {
     assert.ok(!g.nodes.some((n) => n.labels.includes("OkbClass")));
     const withSchema = exportGraph(ont, { schema: true });
     assert.ok(withSchema.relationships.some((r) => r.type === "GOES_WELL_WITH" && r.properties.classLevel));
+    const simple = toCypher(g, { style: "simple" });
+    assert.match(simple, /CREATE \(:Beaujolais:RedWine:Wine \{okbId: "i\.chateau-morgon-beaujolais-[0-9a-z]{6}"/);
+    assert.match(simple, /CREATE \(a\)-\[:MAKER\]->\(b\);/);
     const cypher = toCypher(g);
-    assert.match(cypher, /CREATE \(:Beaujolais:RedWine:Wine \{okbId: "i\.chateau-morgon-beaujolais-[0-9a-z]{6}"/);
-    assert.match(cypher, /CREATE \(a\)-\[:MAKER\]->\(b\);/);
+    assert.match(cypher, /^CREATE CONSTRAINT okb_id_unique IF NOT EXISTS FOR \(n:OkbNode\) REQUIRE n\.okbId IS UNIQUE;$/m);
+    assert.match(cypher, /UNWIND \[\n  \{okbId: "i\.chateau-morgon-beaujolais-[0-9a-z]{6}"[^\n]*\n\] AS row MERGE \(n:OkbNode \{okbId: row\.okbId\}\) SET n = row, n:Beaujolais:RedWine:Wine;/);
+    assert.match(cypher, /\] AS row MATCH \(a:OkbNode \{okbId: row\.from\}\) MATCH \(b:OkbNode \{okbId: row\.to\}\) MERGE \(a\)-\[r:MAKER\]->\(b\) SET r = row\.props;/);
+    assert.ok(!/\bCREATE \(/.test(cypher), "batched style never CREATEs a node");
   });
   it("migrates okb-lpg/1 HAS_VALUE edges on load", async () => {
     const { mkdtempSync, writeFileSync } = await import("node:fs");

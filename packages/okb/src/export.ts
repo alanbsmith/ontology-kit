@@ -279,14 +279,56 @@ function mapLiteral(props: Record<string, unknown>): string {
   return "{" + Object.entries(props).map(([k, v]) => `${ident(k)}: ${literal(v)}`).join(", ") + "}";
 }
 
-/** openCypher script (Neo4j, Memgraph, Amazon Neptune). Run against an empty database, or delete the previous import first. */
-export function toCypher(g: ExportGraph): string {
-  const out: string[] = [
-    `// ${g.ontology}: exported by okb (meta-KB ${g.metaKbVersion})`,
-    "// Every node carries okbId. To re-import, first run: MATCH (n) WHERE n.okbId IS NOT NULL DETACH DELETE n;",
-    ...g.notes.map((n) => `// ${n}`),
-    "",
-  ];
+/** Rows per UNWIND statement: large enough to amortize each statement, small enough to stay under typical query-size limits. */
+const BATCH = 500;
+/** The label every node gets in the default style, so one uniqueness constraint covers the `okbId` lookups. */
+export const CYPHER_NODE_LABEL = "OkbNode";
+
+export interface CypherOptions {
+  /** `batched` (default): constraint plus UNWIND/MERGE, safe to run again. `simple`: one CREATE per node and edge, readable, for an empty database. */
+  style?: "batched" | "simple";
+}
+
+/** openCypher script (Neo4j, Memgraph, Amazon Neptune). The default style is idempotent: loading it twice gives the same graph. */
+export function toCypher(g: ExportGraph, opts: CypherOptions = {}): string {
+  return opts.style === "simple" ? simpleCypher(g) : batchedCypher(g);
+}
+
+function header(g: ExportGraph, line: string): string[] {
+  return [`// ${g.ontology}: exported by okb (meta-KB ${g.metaKbVersion})`, line, ...g.notes.map((n) => `// ${n}`), ""];
+}
+
+function batchedCypher(g: ExportGraph): string {
+  const out = header(g, `// Every node carries the ${CYPHER_NODE_LABEL} label and okbId, and MERGE matches on them, so you can run this script again without clearing the database. Neptune has no constraints: drop the first statement there.`);
+  out.push(`CREATE CONSTRAINT okb_id_unique IF NOT EXISTS FOR (n:${CYPHER_NODE_LABEL}) REQUIRE n.okbId IS UNIQUE;`, "");
+  // Labels can't be parameters, so nodes go in one batch series per label set, edges per relationship type.
+  const byLabels = groupBy(g.nodes, (n) => n.labels.join("\0"));
+  for (const group of byLabels.values()) {
+    const labels = group[0].labels.length ? ", n:" + group[0].labels.map(ident).join(":") : "";
+    for (const rows of chunks(group)) {
+      out.push(
+        "UNWIND [",
+        rows.map((n) => "  " + mapLiteral(n.properties)).join(",\n"),
+        `] AS row MERGE (n:${CYPHER_NODE_LABEL} {okbId: row.okbId}) SET n = row${labels};`,
+        "",
+      );
+    }
+  }
+  for (const [type, group] of groupBy(g.relationships, (r) => r.type)) {
+    for (const rows of chunks(group)) {
+      out.push(
+        "UNWIND [",
+        rows.map((r) => `  {from: ${literal(r.from)}, to: ${literal(r.to)}, props: ${mapLiteral(r.properties)}}`).join(",\n"),
+        `] AS row MATCH (a:${CYPHER_NODE_LABEL} {okbId: row.from}) MATCH (b:${CYPHER_NODE_LABEL} {okbId: row.to}) MERGE (a)-[r:${ident(type)}]->(b) SET r = row.props;`,
+        "",
+      );
+    }
+  }
+  return out.join("\n");
+}
+
+function simpleCypher(g: ExportGraph): string {
+  const out = header(g, "// Every node carries okbId. To re-import, first run: MATCH (n) WHERE n.okbId IS NOT NULL DETACH DELETE n;");
   for (const n of g.nodes) {
     const labels = n.labels.length ? ":" + n.labels.map(ident).join(":") : "";
     out.push(`CREATE (${labels} ${mapLiteral(n.properties)});`);
@@ -297,4 +339,19 @@ export function toCypher(g: ExportGraph): string {
     out.push(`MATCH (a {okbId: ${literal(r.from)}}), (b {okbId: ${literal(r.to)}}) CREATE (a)-[:${ident(r.type)}${props}]->(b);`);
   }
   return out.join("\n") + "\n";
+}
+
+function groupBy<T>(items: T[], key: (t: T) => string): Map<string, T[]> {
+  const m = new Map<string, T[]>();
+  for (const t of items) {
+    const k = key(t);
+    const g = m.get(k);
+    if (g) g.push(t);
+    else m.set(k, [t]);
+  }
+  return m;
+}
+
+function* chunks<T>(items: T[]): Generator<T[]> {
+  for (let i = 0; i < items.length; i += BATCH) yield items.slice(i, i + BATCH);
 }
