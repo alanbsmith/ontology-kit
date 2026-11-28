@@ -1,6 +1,6 @@
 ---
 summary: Serving a KB, planned as 0.3.0. Agents, apps, graph databases and an evaluation runner can use a KB.
-updated: 2026-11-26
+updated: 2026-11-28
 links: ["https://github.com/alanbsmith/ontology-kit/milestone/7", "Discussion #105"]
 ---
 
@@ -34,3 +34,4 @@ The milestone's issues are merged, and 0.3.0 is released with:
 - 2026-11-26: spike #143 found that a save interrupted after the second rename can leave a KB that passes `okb check`; keep three files and finish the save from a marker on the next load ([0033](../decisions/0033-finish-an-interrupted-save-keep-three-files.md)); three follow-up issues proposed, one file kept as the fallback.
 - 2026-11-26: #8 built: the CLI is a table of command records (`packages/okb/src/commands/`), with one runner and the help and docs rendered from the records. `property`/`relationship` as real commands (step 8) and structured notes (tips as data) are not done.
 - 2026-11-28: alpha 0.3.0-alpha.23 published from `prerelease/alpha` (#129); #111, #97, #158 and #164 merged into `serving`; the owner accepted decisions 0032 and 0033. #94 stays in the milestone and goes last; #112 and #157 next.
+- 2026-11-28: spike #157 recommends one read-only query layer in the reader (`find`, `get`, `traverse`, `slots`, the shapes competency questions store), shared by the MCP server, `okb cq check` and a new query command ([0034](../decisions/0034-one-read-only-query-layer-in-the-reader.md), proposed); #94's scope grows by it.

@@ -1,6 +1,6 @@
 ---
 summary: Questions that are undecided or deliberately deferred, why, and what would reopen each.
-updated: 2026-11-25
+updated: 2026-11-28
 ---
 
 # Open questions
@@ -29,8 +29,8 @@ One entry per question. When one is settled, write a decision in [decisions/](de
 
 ## How do humans and programs query a KB in production?
 
-- **Why it's open:** the owner's starting point is MCP for agents and a standard API for deterministic queries, open to discussion. The reader library is the API today, and #105 rules out a query language. One option is a single set of read-only queries (`find`, `get`, `traverse`) in the reader that both the MCP server and a command call. A spike in 0.3.0 decides.
-- **Reopen when:** the Serving a KB milestone starts.
+- **Why it's open:** the owner's starting point is MCP for agents and a standard API for deterministic queries, open to discussion. The reader library is the API today, and #105 rules out a query language. One option is a single set of read-only queries (`find`, `get`, `traverse`) in the reader that both the MCP server and a command call. Spike #157 recommends one read-only query layer in the reader ([decision 0034](decisions/0034-one-read-only-query-layer-in-the-reader.md), proposed).
+- **Reopen when:** the owner rejects decision 0034. If it's accepted, delete this entry.
 
 ## What does okb give an evaluation runner?
 
