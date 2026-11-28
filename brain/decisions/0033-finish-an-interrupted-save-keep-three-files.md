@@ -1,9 +1,9 @@
 ---
 summary: Spike #143 found that an interrupted save can leave a KB that passes `okb check`. Keep three files; a marker file lets the next load finish the save. One file is the fallback.
-status: proposed
+status: accepted
 decided-by: owner, on a recommendation
 date: 2026-11-26
-updated: 2026-11-26
+updated: 2026-11-28
 links: ["#143", "#140", "#142", "#92", "#94", "#162", "0012-one-node-or-edge-per-line.md", "packages/reader/src/layout.ts"]
 ---
 
