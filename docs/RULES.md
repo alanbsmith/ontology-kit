@@ -1,6 +1,6 @@
 # Rules
 
-<!-- Generated from the meta-KB (v2.6.3) by `pnpm run docs`. Don't edit by hand: change `packages/okb/meta-kb/src/*.yaml` and regenerate. -->
+<!-- Generated from the meta-KB (v2.7.0) by `pnpm run docs`. Don't edit by hand: change `packages/okb/meta-kb/src/*.yaml` and regenerate. -->
 
 A rule is one thing okb checks about your ontology, such as "a class can't be its own ancestor" or "every slot says what kind of value it holds". `okb validate` runs them and reports the ones your ontology breaks. The ontology-review skill asks about the ones only a person can judge.
 
@@ -2448,6 +2448,61 @@ Competency questions are the litmus test: does the ontology contain enough infor
 
 > “The classes alone will not provide enough information to answer the competency questions from Step 1.”  
 > — Ontology 101 §3 Step 5. Define the properties of classes—slots, p.8
+
+</details>
+
+</section>
+
+<section class="entry">
+
+<div class="head">
+
+<a id="rule-scope-cq-expected-answer"></a>
+### `scope-cq-expected-answer`
+
+<p class="chips"><span class="chip warning">SHOULD · warning</span> <span class="chip">Likely-case check</span> <span class="chip">Follows from the source</span> <span class="chip">From step 8</span></p>
+
+</div>
+
+<div class="row">
+<span class="label">Rule</span>
+
+Each competency question should record the answer the ontology is expected to give.
+
+</div>
+
+<div class="row">
+<span class="label">In plain words</span>
+
+Write down what each question should return, so a script can tell you when a change stops the ontology from answering it.
+
+</div>
+
+<div class="row">
+<span class="label">Why</span>
+
+Competency questions are the litmus test, but a test nobody runs proves nothing. A stored query and its expected names turn each question into a regression check that `okb cq check` and `okb check` run on every change. okb can see that no answer is stored, not that the stored one is the right answer.
+
+</div>
+
+<div class="row">
+<span class="label">Ask yourself</span>
+
+Read each stored query next to its question: does it really ask what the question asks?
+
+</div>
+
+<div class="row">
+<span class="label">How to fix</span>
+
+`okb cq answer <n> --query '<JSON>' --expect A,B,C`.
+
+</div>
+
+<details class="sources"><summary>Source</summary>
+
+> “These questions will serve as the litmus test later: Does the ontology contain enough information to answer these types of questions?”  
+> — Ontology 101 §3 Step 1, Competency questions, p.5
 
 </details>
 

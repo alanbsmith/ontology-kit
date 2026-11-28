@@ -5,6 +5,7 @@ import { OkbError, type Ontology, DISPOSITIONS, type Disposition, type ReusedOnt
 import { isOneOf } from "../types.ts";
 import { splitList as list, type Notes } from "./common.ts";
 import { addDecision } from "./admin.ts";
+import { compare, describeResult, evaluate, parseQuery, type MatchMode } from "../cqanswer.ts";
 
 export function setScope(ont: Ontology, o: { name?: string; domain?: string; purpose?: string; users?: string[]; maintainers?: string[]; outOfScope?: string[]; kind?: string }): Notes {
   const m = ont.meta;
@@ -40,6 +41,21 @@ export function setCQ(ont: Ontology, ref: string, o: { text?: string; status?: s
   if (o.status) q.status = o.status as "draft" | "answerable";
   if (o.text || o.status) ont.touch(q);
   return o.status === "answerable" ? [`Updated ${q.id}.`, familyTip(ont, q.id)] : [`Updated ${q.id}.`];
+}
+
+/** Store the expected answer on a question. The query must run now, so a misspelled name fails here, not in CI. */
+export function answerCQ(ont: Ontology, ref: string, o: { query: string; expect: string[]; match: MatchMode }): Notes {
+  const q = ont.find(ref, "CompetencyQuestion");
+  const query = parseQuery(o.query);
+  const expect = list(o.expect);
+  if (!expect.length) throw new OkbError("--expect needs at least one name. Use --expect A,B,C.");
+  const actual = evaluate(ont, query);
+  q.answer = { query, expect, match: o.match };
+  ont.touch(q);
+  const r = compare(actual, q.answer);
+  const n = ont.displayNumber(q);
+  const now = { number: n, id: q.id, text: q.text, ...r };
+  return [`Stored the expected answer on ${q.id}.`, r.status === "pass" ? "The ontology answers it today." : `Heads up, the ontology doesn't answer it yet: ${describeResult(now)}`];
 }
 
 export function linkCQ(ont: Ontology, cqRef: string, refs: string[], unlink = false): Notes {

@@ -434,7 +434,7 @@ EXPLAINED by design decisions (2)
   · 'Bordeaux' has only one direct subclass ('Medoc'). Is a sibling missing, or is the subclass really the same as its parent? [hier-single-child] → d.8wg5vc
 
 Learn about any rule: okb explain <rule-id>   ·   add --why for reasons and sources
-(9 warning(s)/hint(s) from later steps are hidden until you get there; okb validate --all shows them. Errors are never hidden.)
+(15 warning(s)/hint(s) from later steps are hidden until you get there; okb validate --all shows them. Errors are never hidden.)
 ```
 
 ```console
@@ -680,7 +680,7 @@ EXPLAINED by design decisions (2)
   · 'Bordeaux' has only one direct subclass ('Medoc'). Is a sibling missing, or is the subclass really the same as its parent? [hier-single-child] → d.8wg5vc
 
 Learn about any rule: okb explain <rule-id>   ·   add --why for reasons and sources
-(6 warning(s)/hint(s) from later steps are hidden until you get there; okb validate --all shows them. Errors are never hidden.)
+(12 warning(s)/hint(s) from later steps are hidden until you get there; okb validate --all shows them. Errors are never hidden.)
 $ okb status
 Wine and Food  · 21 classes · 11 slots · 0 instances · 6 questions
 
@@ -832,7 +832,7 @@ EXPLAINED by design decisions (2)
   · 'Bordeaux' has only one direct subclass ('Medoc'). Is a sibling missing, or is the subclass really the same as its parent? [hier-single-child] → d.8wg5vc
 
 Learn about any rule: okb explain <rule-id>   ·   add --why for reasons and sources
-(6 warning(s)/hint(s) from later steps are hidden until you get there; okb validate --all shows them. Errors are never hidden.)
+(12 warning(s)/hint(s) from later steps are hidden until you get there; okb validate --all shows them. Errors are never hidden.)
 $ okb status
 Wine and Food  · 21 classes · 11 slots · 9 instances · 6 questions
 
@@ -931,16 +931,50 @@ Linked cq.4mz6a9 → Winery (Class).
 $ okb cq list
 1   Which wine characteristics should I consider when choosing a wine? [draft]
        needs: body, color, flavor, sugar, tanninLevel
+       answer: (none stored: okb cq answer 1 --query '...' --expect ...)
 2   Is Bordeaux a red or white wine? [draft]
        needs: Bordeaux, RedWine, WhiteWine
+       answer: (none stored: okb cq answer 2 --query '...' --expect ...)
 3   Does Cabernet Sauvignon go well with seafood? [draft]
        needs: Seafood, goesWellWith, grape
+       answer: (none stored: okb cq answer 3 --query '...' --expect ...)
 4   What is the best choice of wine for grilled meat? [draft]
        needs: RedMeat, goesWellWith
+       answer: (none stored: okb cq answer 4 --query '...' --expect ...)
 5   Which characteristics of a wine affect its appropriateness for a dish? [draft]
        needs: body, flavor, goesWellWith
+       answer: (none stored: okb cq answer 5 --query '...' --expect ...)
 6   Which wines does a given winery produce? [draft]
        needs: Winery, produces
+       answer: (none stored: okb cq answer 6 --query '...' --expect ...)
+```
+
+```console
+$ okb cq answer 1 --query '{"slots":{"of":"RedWine"}}' --expect color,body,flavor,sugar,tanninLevel --includes
+Stored the expected answer on cq.an5hqz.
+The ontology answers it today.
+$ okb cq answer 2 --query '{"traverse":{"from":"Bordeaux","slot":"color"}}' --expect red
+Stored the expected answer on cq.ffbmq8.
+The ontology answers it today.
+$ okb cq answer 3 --query '{"traverse":{"from":"Sterling Vineyards Merlot","slot":"goesWellWith"}}' --expect RedMeat
+Stored the expected answer on cq.tmq6hs.
+The ontology answers it today.
+$ okb cq answer 4 --query '{"find":{"class":"Wine","where":{"goesWellWith":"RedMeat"}}}' --expect "Chateau Morgon Beaujolais,Sterling Vineyards Merlot"
+Stored the expected answer on cq.pv8gg4.
+The ontology answers it today.
+$ okb cq answer 5 --query '{"slots":{"of":"Wine"}}' --expect goesWellWith,body,flavor --includes
+Stored the expected answer on cq.s7b99r.
+The ontology answers it today.
+$ okb cq answer 6 --query '{"traverse":{"from":"Chateau Morgon","slot":"produces"}}' --expect "Chateau Morgon Beaujolais"
+Stored the expected answer on cq.4mz6a9.
+The ontology answers it today.
+$ okb cq check
+1. Which wine characteristics should I consider when choosing a wine?: pass (body, color, flavor, goesWellWith, grape, maker, region, sugar, tanninLevel)
+2. Is Bordeaux a red or white wine?: pass (red)
+3. Does Cabernet Sauvignon go well with seafood?: pass (RedMeat)
+4. What is the best choice of wine for grilled meat?: pass (Chateau Morgon Beaujolais, Sterling Vineyards Merlot)
+5. Which characteristics of a wine affect its appropriateness for a dish?: pass (body, color, flavor, goesWellWith, grape, maker, region, sugar)
+6. Which wines does a given winery produce?: pass (Chateau Morgon Beaujolais)
 ```
 
 ```console

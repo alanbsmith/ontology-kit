@@ -78,6 +78,16 @@ okb cq add "Which wines go with fish?"
 
 <div class="cheat-card">
 
+Store a question's expected answer:
+
+```bash
+okb cq answer 1 --query '{...}' --expect A,B
+```
+
+</div>
+
+<div class="cheat-card">
+
 Record that nothing existing fits:
 
 ```bash

@@ -378,6 +378,15 @@ describe("scope, docs, terms, reuse", () => {
     const f = fires(o, "scope-no-unneeded");
     assert.match(f[0].message, /Winery/);
   });
+  it("scope-cq-expected-answer", () => {
+    const o = base();
+    cls(o, "Wine");
+    const f = fires(o, "scope-cq-expected-answer");
+    assert.equal(f.length, 3);
+    assert.match(f[0].message, /no expected answer/);
+    ops.answerCQ(o, "1", { query: '{"slots":{"of":"Wine"}}', expect: ["x"], match: "includes" });
+    assert.equal(fires(o, "scope-cq-expected-answer").length, 2);
+  });
   it("doc-descriptions", () => {
     fires(raw([{ type: "Class", id: "c.a", name: "A" }]), "doc-descriptions");
   });

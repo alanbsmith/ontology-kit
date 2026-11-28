@@ -5,7 +5,7 @@ description: Use when a subject-matter expert or a pull request reviewer has to 
 
 # Sign off on a KB
 
-**Version 2.6.3.** It should match the meta-KB version that `okb version` prints.
+**Version 2.7.0.** It should match the meta-KB version that `okb version` prints.
 
 For the person who knows the subject but may not know git, JSON or the `okb` command: a subject-matter expert (SME) whose documents an agent turned into rules, or a teammate reviewing a pull request that changes a KB. The job is to put each rule in front of them with the words it came from, get a decision, and keep a record. You run the commands. They answer questions.
 

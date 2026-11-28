@@ -728,6 +728,11 @@ export const CHECKS: Record<string, Check> = {
     return loose.map((q) => ({ message: `Competency question ${q.id} ("${q.text}") isn't linked to anything that answers it.`, nodes: [q.id] }));
   },
 
+  "scope-cq-expected-answer": (ont) => {
+    const loose = ont.ofType("CompetencyQuestion").filter((q) => !q.answer);
+    return loose.map((q) => ({ message: `Competency question ${q.id} ("${q.text}") has no expected answer, so nothing checks that the ontology still answers it.`, nodes: [q.id] }));
+  },
+
   "scope-no-unneeded": (ont) => {
     const needs = ont.edgesOf("NEEDS").map((e) => e.to);
     if (needs.length === 0) return [];

@@ -1990,6 +1990,21 @@
     "to": "concept.competency-question"
   },
   {
+    "from": "rule.scope-cq-expected-answer",
+    "type": "JUSTIFIED_BY",
+    "to": "rat.scope-cq-expected-answer"
+  },
+  {
+    "from": "rat.scope-cq-expected-answer",
+    "type": "CITES",
+    "to": "loc.o101.cq-litmus"
+  },
+  {
+    "from": "rule.scope-cq-expected-answer",
+    "type": "GOVERNS",
+    "to": "concept.competency-question"
+  },
+  {
     "from": "rule.scope-no-unneeded",
     "type": "JUSTIFIED_BY",
     "to": "rat.scope-no-unneeded"

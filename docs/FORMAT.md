@@ -29,7 +29,7 @@ The authoritative list of node and edge types lives in `packages/okb/meta-kb/src
 | Type                 | Id pattern               | Key properties                                                                                                                                                                                                                                                                                                                                                                                                    |
 | -------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Ontology`           | `ontology` (exactly one) | `name`, `domain`, `purpose`, `users[]`, `maintainers[]`, `outOfScope[]`, `kind` (`application` \| `terminological`), `reuseReviewed`, `conventions`                                                                                                                                                                                                                                                               |
-| `CompetencyQuestion` | `cq.<tag>`               | `text`, `status` (`draft` \| `answerable`)                                                                                                                                                                                                                                                                                                                                                                        |
+| `CompetencyQuestion` | `cq.<tag>`               | `text`, `status` (`draft` \| `answerable`), `answer` (`{query, expect[], match}`, see [Expected answers](#expected-answers))                                                                                                                                                                                                                                                                                      |
 | `Term`               | `t.<slug>`               | `text`, `disposition` (`undecided` \| `class` \| `slot` \| `instance` \| `value` \| `synonym` \| `out-of-scope`), `note`                                                                                                                                                                                                                                                                                          |
 | `ReusedOntology`     | `r.<slug>`               | `name`, `url`, `decision` (`reuse` \| `adapt` \| `reference` \| `rejected`), `notes`                                                                                                                                                                                                                                                                                                                              |
 | `Class`              | `c.<slug>`               | `name`, `description`, `synonyms[]`, `abstract`, `terminological`, `fixedValues{slotId: value}`, `defaults{slotId: value}`, `facetOverrides{slotId: {allowedValues, minCardinality, maxCardinality, range}}`                                                                                                                                                                                                      |
@@ -74,6 +74,19 @@ Anything stored as an **edge** doesn't count: `IS_A`, `INSTANCE_OF`, `HAS_SLOT`,
 `okb show` prints both, and every `--json` output that includes a node includes them. `okb cq list` and `okb decision list` number by `createdAt`, not by position in the file. Two nodes created in the same second are ordered by id. Two branches that edit different nodes change different lines of `nodes.json`, so git merges them without a conflict on the stamps.
 
 A file with no stamps (written before they existed) loads as it is. okb never invents a timestamp for a node it didn't create: read a missing field as "unknown". The first edit of such a node sets `updatedAt` and leaves `createdAt` missing.
+
+## Expected answers
+
+A competency question may store the answer the ontology should give (`okb cq answer`), in an `answer` property:
+
+```json
+{"id":"cq.6k2m9x","type":"CompetencyQuestion","text":"Which wines does a given winery produce?","answer":{"query":{"traverse":{"from":"Chateau Morgon","slot":"produces"}},"expect":["Chateau Morgon Beaujolais"],"match":"exact"}}
+```
+
+- `query` is an object with exactly one key. `find` takes `class` (instances of it and its subclasses) and an optional `where` of `slot: value` pairs (a list of values means all of them). `traverse` takes `from` (a class or instance) and `slot`, and returns that slot's values for it. `slots` takes `of` (a class or instance) and returns its slots. Names are looked up like names on the command line.
+- A value comes from the node's own values, relationship edges (read in either direction), or else what a class fixes for the slot.
+- `expect` is the list of names the query must return. `match` is `exact` (the default: nothing else may come back) or `includes` (the names must be there, others are fine). Names are compared without regard to case.
+- `okb cq check` runs each query with the reader library. A name that no longer exists fails the question and says so.
 
 ## Edge types
 

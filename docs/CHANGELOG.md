@@ -125,3 +125,7 @@ The v1 meta-KB (`build_meta_kb.py`) was rebuilt from scratch in v2. Main differe
 ### v2.6.3
 
 - **The skills say when okb changes a rule's strength.** `ontology-coach` and `ontology-signoff` said okb always changes a rule's `modality` to match a corrected statement. It does so only when the statement names exactly one of MUST, MUST NOT, SHOULD, SHOULD NOT or MAY and it differs; with none, or two different ones, it leaves the strength as it was. The skills now say that, and tell the approver to check the stored strength by hand in that case. `okb verify` also reads `MUST NOT` and `SHOULD NOT` split across a line break as one keyword. No rule changed.
+
+### v2.7.0
+
+- **Competency questions can carry their expected answer.** `okb cq answer <n> --query '<JSON>' --expect A,B,C [--exact|--includes]` stores a declarative query (`find`, `traverse` or `slots`) and the names it should return on the question. `okb cq check` runs every stored query and reports pass, fail (with the missing and extra names) or no answer stored, and exits non-zero on a failure. `okb check` runs it as its own step. The new rule `scope-cq-expected-answer` (SHOULD, from step 8) asks each question for an answer. The wine and espresso examples answer their questions (espresso leaves the price question open on purpose), and `ontology-coach` mentions the commands.

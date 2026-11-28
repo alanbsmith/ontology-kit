@@ -180,6 +180,35 @@ $ okb cq set 1 --status answerable
 | `--text` | text | New wording. |
 | `--status` | draft or answerable | Whether the ontology can answer it yet. |
 
+<a id="cmd-cq-answer"></a>
+#### okb cq answer
+
+Stores the answer a question should get: a query (one JSON object) and the names it must return. The query is `{"find": {"class": ..., "where": {slot: value}}}` (instances of a class), `{"traverse": {"from": ..., "slot": ...}}` (what a slot gives for one thing) or `{"slots": {"of": ...}}` (a thing's slots). `okb cq check` runs it later.
+
+```bash
+$ okb cq answer 6 --query '{"traverse":{"from":"Chateau Morgon","slot":"produces"}}' --expect "Chateau Morgon Beaujolais"
+```
+
+##### Arguments
+
+| Argument | Type | Description |
+| --- | --- | --- |
+| `<number>` | number | The question's number. |
+| `--query` | JSON | The query to run. |
+| `--expect` | list | The names it must return, separated by commas. |
+| `--exact` | flag | Fail on a name that isn't listed (the default). |
+| `--includes` | flag | Pass as long as the listed names are there. |
+
+<a id="cmd-cq-check"></a>
+#### okb cq check
+
+Runs each question's stored query and compares the names with the expected answer. Prints pass, fail (with the missing and extra names) or no answer stored for each question, and exits non-zero when any fails. `okb check` includes it.
+
+```bash
+$ okb cq check
+$ okb cq check --json
+```
+
 <a id="cmd-cq-remove"></a>
 #### okb cq remove
 

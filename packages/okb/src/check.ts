@@ -5,6 +5,7 @@
  */
 import type { Ontology } from "@ontology-kit/reader";
 import { loadSourcePages, runChecks, type CheckContext } from "./checks.ts";
+import { checkQuestions, describeResult } from "./cqanswer.ts";
 import { compareVersions as compareSemver } from "./release.ts";
 import type { Finding } from "./types.ts";
 
@@ -95,6 +96,19 @@ export const CHECK_STEPS: CheckStep[] = [
       return bad.length
         ? { status: "fail", summary: `${plural(bad.length, "problem")}: something unverified, not supported by its quote, or without a quote`, problems: bad.map((f) => f.message) }
         : { status: "pass", summary: "nothing is unverified, unsupported or waiting for approval", problems: [] };
+    },
+  },
+  {
+    id: "competency-questions",
+    title: "Competency questions are still answered (okb cq check)",
+    run({ ont }) {
+      const results = checkQuestions(ont);
+      const failed = results.filter((r) => r.status === "fail");
+      const none = results.filter((r) => r.status === "none").length;
+      const tail = none ? ` (${plural(none, "question")} with no answer stored)` : "";
+      return failed.length
+        ? { status: "fail", summary: `${plural(failed.length, "question")} no longer get the expected answer${tail}`, problems: failed.map(describeResult) }
+        : { status: "pass", summary: `${results.length - none} of ${plural(results.length, "question")} get the expected answer${tail}`, problems: [] };
     },
   },
   {

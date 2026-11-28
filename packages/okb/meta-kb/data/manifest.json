@@ -1,5 +1,5 @@
 {
-  "version": "2.6.3",
+  "version": "2.7.0",
   "formatVersion": "okb-lpg/3",
   "nodeCounts": {
     "MetaKB": 1,
@@ -7,13 +7,13 @@
     "SourceLocation": 127,
     "Principle": 7,
     "Concept": 40,
-    "Rule": 57,
-    "Rationale": 57,
+    "Rule": 58,
+    "Rationale": 58,
     "Decision": 10,
     "Step": 8,
     "NodeType": 11,
     "EdgeType": 14
   },
-  "edgeCount": 634,
+  "edgeCount": 637,
   "quotesVerified": true
 }

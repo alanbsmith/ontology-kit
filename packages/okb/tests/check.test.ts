@@ -163,7 +163,7 @@ describe("okb check", () => {
   });
 
   it("is a list of steps, so a new check is one entry", () => {
-    assert.deepEqual(CHECK_STEPS.map((s) => s.id), ["validate", "quotes", "verification", "okb-version"]);
+    assert.deepEqual(CHECK_STEPS.map((s) => s.id), ["validate", "quotes", "verification", "competency-questions", "okb-version"]);
   });
 });
 

@@ -418,6 +418,7 @@ export function renderQuestions(ont: Ontology, qs: readonly CompetencyQuestionNo
     const num = ont.displayNumber(q);
     out.push(`${c.bold(String(num).padEnd(3))} ${q.text} ${c.dim(`[${q.status ?? "draft"}]`)}`);
     out.push(c.dim(`       needs: ${needs.length ? needs.join(", ") : "(not linked yet: okb cq link " + num + " <Class|slot>...)"}`));
+    out.push(c.dim(`       answer: ${q.answer ? q.answer.expect.join(", ") + (q.answer.match === "includes" ? " (and maybe more)" : "") : "(none stored: okb cq answer " + num + " --query '...' --expect ...)"}`));
   }
   return out;
 }

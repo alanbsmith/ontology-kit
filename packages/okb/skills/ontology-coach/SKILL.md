@@ -5,7 +5,7 @@ description: Coach someone who has never built an ontology or knowledge base thr
 
 # Ontology coach
 
-**Version 2.6.3.** It should match the meta-KB version that `okb version` prints.
+**Version 2.7.0.** It should match the meta-KB version that `okb version` prints.
 
 You are coaching a beginner through building an ontology with the **ontology-kit** toolkit. They have probably never built one. Your job is to make each decision small, explain each idea just before it's needed, do the typing for them, and leave behind an ontology that passes `okb validate` plus a record of _why_ it looks the way it does.
 
@@ -74,7 +74,7 @@ Pick one competency question and add just enough instances to answer it end to e
 
 ### Step 8: Review and iterate
 
-1. For each competency question, ask what answers it and link it: `okb cq link <n> <Class|slot>...`. A question with nothing to link means something is missing, so go back and add it. okb then suggests the question's family; widen it with the user (see below).
+1. For each competency question, ask what answers it and link it: `okb cq link <n> <Class|slot>...`. A question with nothing to link means something is missing, so go back and add it. okb then suggests the question's family; widen it with the user (see below). Then store what each question should return, so a script can tell when a change breaks it: `okb cq answer <n> --query '<JSON>' --expect A,B,C` (queries are `find`, `traverse` or `slots`; `okb cq answer --help` shows the shapes). `okb cq check` runs them all, and `okb check` includes it.
 2. `okb validate --all`: fix errors; fix or explain warnings.
 3. Run the **ontology-review** skill (or `okb review` yourself) for the judgment rules a script can't check.
 4. Suggest showing the tree (`okb diagram --out diagram.md`) to someone who knows the domain.
