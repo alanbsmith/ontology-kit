@@ -1,0 +1,36 @@
+{
+  "dir": "<DIR>/skills",
+  "metaKbVersion": "2.7.0",
+  "skills": [
+    {
+      "name": "build-domain-kb-from-docs",
+      "path": "<DIR>/skills/build-domain-kb-from-docs",
+      "state": "missing",
+      "detail": "not installed"
+    },
+    {
+      "name": "ontology-coach",
+      "path": "<DIR>/skills/ontology-coach",
+      "state": "missing",
+      "detail": "not installed"
+    },
+    {
+      "name": "ontology-maintainer",
+      "path": "<DIR>/skills/ontology-maintainer",
+      "state": "missing",
+      "detail": "not installed"
+    },
+    {
+      "name": "ontology-review",
+      "path": "<DIR>/skills/ontology-review",
+      "state": "missing",
+      "detail": "not installed"
+    },
+    {
+      "name": "ontology-signoff",
+      "path": "<DIR>/skills/ontology-signoff",
+      "state": "missing",
+      "detail": "not installed"
+    }
+  ]
+}

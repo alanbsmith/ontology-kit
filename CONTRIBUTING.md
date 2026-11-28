@@ -373,3 +373,14 @@ node .claude/skills/okb-docs-drift/scripts/check-docs.ts # docs and skills still
 ```
 
 `pnpm test` regenerates tracked files (`packages/okb/meta-kb/data/*.json` and everything in `packages/okb/examples/wine/` except `tutorial-src/`). A diff in `packages/okb/examples/wine/` after a refactor means CLI output changed, so check it. Make one commit per change, and keep refactors apart from behavior changes.
+
+### Snapshot tests for `--json`
+
+`packages/okb/tests/json-snapshots.test.ts` runs every command that prints JSON against a copy of the espresso example and compares the output with a file in `packages/okb/tests/snapshots/`, so a renamed or dropped field fails a test instead of breaking a tool that parses it. Paths and the okb version are replaced with placeholders, and dates come from `SOURCE_DATE_EPOCH`. If you change a shape on purpose, rewrite the snapshots and review the diff before you commit:
+
+```bash
+UPDATE_SNAPSHOTS=1 pnpm test
+git diff packages/okb/tests/snapshots
+```
+
+A command that prints JSON and has no case in the test fails a coverage check. Add a case to `CASES` in the test and run the command above to write its snapshot.

@@ -1,0 +1,10 @@
+{
+  "dir": "<DIR>/skills",
+  "lines": [
+    "build-domain-kb-from-docs: linked",
+    "ontology-coach: linked",
+    "ontology-maintainer: linked",
+    "ontology-review: linked",
+    "ontology-signoff: linked"
+  ]
+}

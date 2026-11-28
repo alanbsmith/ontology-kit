@@ -1,0 +1,20 @@
+{
+  "schema": "okb-resync/1",
+  "ok": true,
+  "recorded": false,
+  "sources": [
+    {
+      "id": "house-guide",
+      "path": "tutorial-src/sources/house-guide.md",
+      "format": "markdown",
+      "state": "checked",
+      "baseline": true,
+      "quotes": 2,
+      "moved": 0,
+      "gone": 0
+    }
+  ],
+  "gone": [],
+  "moved": [],
+  "worklist": []
+}

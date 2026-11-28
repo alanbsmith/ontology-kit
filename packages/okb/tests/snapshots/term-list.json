@@ -1,0 +1,282 @@
+[
+  {
+    "id": "t.affogato",
+    "type": "Term",
+    "createdAt": "2026-09-23T00:00:00Z",
+    "disposition": "class",
+    "text": "affogato",
+    "updatedAt": "2026-09-23T00:00:00Z"
+  },
+  {
+    "id": "t.americano",
+    "type": "Term",
+    "createdAt": "2026-09-23T00:00:00Z",
+    "disposition": "class",
+    "text": "americano",
+    "updatedAt": "2026-09-23T00:00:00Z"
+  },
+  {
+    "id": "t.breve",
+    "type": "Term",
+    "createdAt": "2026-09-23T00:00:00Z",
+    "disposition": "class",
+    "text": "breve",
+    "updatedAt": "2026-09-23T00:00:00Z"
+  },
+  {
+    "id": "t.cafe-bombon",
+    "type": "Term",
+    "createdAt": "2026-09-23T00:00:00Z",
+    "disposition": "class",
+    "text": "cafe bombon",
+    "updatedAt": "2026-09-23T00:00:00Z"
+  },
+  {
+    "id": "t.cappuccino",
+    "type": "Term",
+    "createdAt": "2026-09-23T00:00:00Z",
+    "disposition": "class",
+    "text": "cappuccino",
+    "updatedAt": "2026-09-23T00:00:00Z"
+  },
+  {
+    "id": "t.chocolate",
+    "type": "Term",
+    "createdAt": "2026-09-23T00:00:00Z",
+    "disposition": "class",
+    "text": "chocolate",
+    "updatedAt": "2026-09-23T00:00:00Z"
+  },
+  {
+    "id": "t.coffee",
+    "type": "Term",
+    "createdAt": "2026-09-23T00:00:00Z",
+    "disposition": "class",
+    "text": "coffee",
+    "updatedAt": "2026-09-23T00:00:00Z"
+  },
+  {
+    "id": "t.con-panna",
+    "type": "Term",
+    "createdAt": "2026-09-23T00:00:00Z",
+    "disposition": "class",
+    "text": "con panna",
+    "updatedAt": "2026-09-23T00:00:00Z"
+  },
+  {
+    "id": "t.condensed-milk",
+    "type": "Term",
+    "createdAt": "2026-09-23T00:00:00Z",
+    "disposition": "class",
+    "text": "condensed milk",
+    "updatedAt": "2026-09-23T00:00:00Z"
+  },
+  {
+    "id": "t.contains",
+    "type": "Term",
+    "createdAt": "2026-09-23T00:00:00Z",
+    "disposition": "slot",
+    "text": "contains",
+    "updatedAt": "2026-09-23T00:00:00Z"
+  },
+  {
+    "id": "t.cortado",
+    "type": "Term",
+    "createdAt": "2026-09-23T00:00:00Z",
+    "disposition": "class",
+    "text": "cortado",
+    "updatedAt": "2026-09-23T00:00:00Z"
+  },
+  {
+    "id": "t.drink",
+    "type": "Term",
+    "createdAt": "2026-09-23T00:00:00Z",
+    "disposition": "class",
+    "text": "drink",
+    "updatedAt": "2026-09-23T00:00:00Z"
+  },
+  {
+    "id": "t.espresso",
+    "type": "Term",
+    "createdAt": "2026-09-23T00:00:00Z",
+    "disposition": "class",
+    "text": "espresso",
+    "updatedAt": "2026-09-23T00:00:00Z"
+  },
+  {
+    "id": "t.espresso-to-milk-ratio",
+    "type": "Term",
+    "createdAt": "2026-09-23T00:00:00Z",
+    "disposition": "slot",
+    "text": "espresso to milk ratio",
+    "updatedAt": "2026-09-23T00:00:00Z"
+  },
+  {
+    "id": "t.flat-white",
+    "type": "Term",
+    "createdAt": "2026-09-23T00:00:00Z",
+    "disposition": "class",
+    "text": "flat white",
+    "updatedAt": "2026-09-23T00:00:00Z"
+  },
+  {
+    "id": "t.foam",
+    "type": "Term",
+    "createdAt": "2026-09-23T00:00:00Z",
+    "disposition": "class",
+    "text": "foam",
+    "updatedAt": "2026-09-23T00:00:00Z"
+  },
+  {
+    "id": "t.gelato",
+    "type": "Term",
+    "createdAt": "2026-09-23T00:00:00Z",
+    "disposition": "class",
+    "text": "gelato",
+    "updatedAt": "2026-09-23T00:00:00Z"
+  },
+  {
+    "id": "t.half-and-half",
+    "type": "Term",
+    "createdAt": "2026-09-23T00:00:00Z",
+    "disposition": "class",
+    "text": "half and half",
+    "updatedAt": "2026-09-23T00:00:00Z"
+  },
+  {
+    "id": "t.ingredient",
+    "type": "Term",
+    "createdAt": "2026-09-23T00:00:00Z",
+    "disposition": "class",
+    "text": "ingredient",
+    "updatedAt": "2026-09-23T00:00:00Z"
+  },
+  {
+    "id": "t.latte",
+    "type": "Term",
+    "createdAt": "2026-09-23T00:00:00Z",
+    "disposition": "class",
+    "text": "latte",
+    "updatedAt": "2026-09-23T00:00:00Z"
+  },
+  {
+    "id": "t.long-black",
+    "type": "Term",
+    "createdAt": "2026-09-23T00:00:00Z",
+    "disposition": "class",
+    "text": "long black",
+    "updatedAt": "2026-09-23T00:00:00Z"
+  },
+  {
+    "id": "t.lungo",
+    "type": "Term",
+    "createdAt": "2026-09-23T00:00:00Z",
+    "disposition": "class",
+    "text": "lungo",
+    "updatedAt": "2026-09-23T00:00:00Z"
+  },
+  {
+    "id": "t.macchiato",
+    "type": "Term",
+    "createdAt": "2026-09-23T00:00:00Z",
+    "disposition": "class",
+    "text": "macchiato",
+    "updatedAt": "2026-09-23T00:00:00Z"
+  },
+  {
+    "id": "t.milk",
+    "type": "Term",
+    "createdAt": "2026-09-23T00:00:00Z",
+    "disposition": "class",
+    "text": "milk",
+    "updatedAt": "2026-09-23T00:00:00Z"
+  },
+  {
+    "id": "t.mocha",
+    "type": "Term",
+    "createdAt": "2026-09-23T00:00:00Z",
+    "disposition": "class",
+    "text": "mocha",
+    "updatedAt": "2026-09-23T00:00:00Z"
+  },
+  {
+    "id": "t.origin",
+    "type": "Term",
+    "createdAt": "2026-09-23T00:00:00Z",
+    "disposition": "slot",
+    "text": "origin",
+    "updatedAt": "2026-09-23T00:00:00Z"
+  },
+  {
+    "id": "t.pour-order",
+    "type": "Term",
+    "createdAt": "2026-09-23T00:00:00Z",
+    "disposition": "slot",
+    "text": "pour order",
+    "updatedAt": "2026-09-23T00:00:00Z"
+  },
+  {
+    "id": "t.pull-volume",
+    "type": "Term",
+    "createdAt": "2026-09-23T00:00:00Z",
+    "disposition": "slot",
+    "text": "pull volume",
+    "updatedAt": "2026-09-23T00:00:00Z"
+  },
+  {
+    "id": "t.ristretto",
+    "type": "Term",
+    "createdAt": "2026-09-23T00:00:00Z",
+    "disposition": "class",
+    "text": "ristretto",
+    "updatedAt": "2026-09-23T00:00:00Z"
+  },
+  {
+    "id": "t.texture",
+    "type": "Term",
+    "createdAt": "2026-09-23T00:00:00Z",
+    "disposition": "slot",
+    "text": "texture",
+    "updatedAt": "2026-09-23T00:00:00Z"
+  },
+  {
+    "id": "t.tip-jar",
+    "type": "Term",
+    "createdAt": "2026-09-23T00:00:00Z",
+    "disposition": "out-of-scope",
+    "text": "tip jar",
+    "updatedAt": "2026-09-23T00:00:00Z"
+  },
+  {
+    "id": "t.variation-of",
+    "type": "Term",
+    "createdAt": "2026-09-23T00:00:00Z",
+    "disposition": "slot",
+    "text": "variation of",
+    "updatedAt": "2026-09-23T00:00:00Z"
+  },
+  {
+    "id": "t.water",
+    "type": "Term",
+    "createdAt": "2026-09-23T00:00:00Z",
+    "disposition": "class",
+    "text": "water",
+    "updatedAt": "2026-09-23T00:00:00Z"
+  },
+  {
+    "id": "t.whipped-cream",
+    "type": "Term",
+    "createdAt": "2026-09-23T00:00:00Z",
+    "disposition": "class",
+    "text": "whipped cream",
+    "updatedAt": "2026-09-23T00:00:00Z"
+  },
+  {
+    "id": "t.whole-milk",
+    "type": "Term",
+    "createdAt": "2026-09-23T00:00:00Z",
+    "disposition": "class",
+    "text": "whole milk",
+    "updatedAt": "2026-09-23T00:00:00Z"
+  }
+]

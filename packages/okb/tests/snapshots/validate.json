@@ -1,0 +1,111 @@
+{
+  "step": 8,
+  "metaKbVersion": "2.7.0",
+  "hiddenLater": 0,
+  "findings": [
+    {
+      "rule": "naming-subclass-names-consistent",
+      "severity": "warning",
+      "message": "Subclasses of 'EspressoDrink' are named inconsistently: 'MilkDrink', 'SweetenedDrink' include 'drink' but 'PureEspresso' doesn't.",
+      "nodes": [
+        "c.espresso-drink",
+        "c.pure-espresso"
+      ],
+      "explainedBy": "d.8wg5vc"
+    },
+    {
+      "rule": "naming-subclass-names-consistent",
+      "severity": "warning",
+      "message": "Subclasses of 'Milk' are named inconsistently: 'CondensedMilk', 'WholeMilk' include 'milk' but 'HalfAndHalf' doesn't.",
+      "nodes": [
+        "c.milk",
+        "c.half-and-half"
+      ],
+      "explainedBy": "d.0a44cm"
+    },
+    {
+      "rule": "naming-subclass-names-consistent",
+      "severity": "warning",
+      "message": "Subclasses of 'PureEspresso' are named inconsistently: 'Espresso' includes 'espresso' but 'Americano', 'LongBlack', 'Lungo', 'Ristretto' don't.",
+      "nodes": [
+        "c.pure-espresso",
+        "c.americano",
+        "c.long-black",
+        "c.lungo",
+        "c.ristretto"
+      ],
+      "explainedBy": "d.8wg5vc"
+    },
+    {
+      "rule": "scope-cq-coverage",
+      "severity": "warning",
+      "message": "Competency question cq.4mz6a9 (\"How much does each drink cost?\") isn't linked to anything that answers it.",
+      "nodes": [
+        "cq.4mz6a9"
+      ]
+    },
+    {
+      "rule": "scope-cq-expected-answer",
+      "severity": "warning",
+      "message": "Competency question cq.4mz6a9 (\"How much does each drink cost?\") has no expected answer, so nothing checks that the ontology still answers it.",
+      "nodes": [
+        "cq.4mz6a9"
+      ]
+    },
+    {
+      "rule": "hier-single-child",
+      "severity": "info",
+      "message": "'Cappuccino' has only one direct subclass ('Breve'). Is a sibling missing, or is the subclass really the same as its parent?",
+      "nodes": [
+        "c.cappuccino"
+      ]
+    },
+    {
+      "rule": "hier-single-child",
+      "severity": "info",
+      "message": "'Drink' has only one direct subclass ('EspressoDrink'). Is a sibling missing, or is the subclass really the same as its parent?",
+      "nodes": [
+        "c.drink"
+      ]
+    },
+    {
+      "rule": "hier-single-child",
+      "severity": "info",
+      "message": "'Latte' has only one direct subclass ('Breve'). Is a sibling missing, or is the subclass really the same as its parent?",
+      "nodes": [
+        "c.latte"
+      ]
+    },
+    {
+      "rule": "disjoint-consider-siblings",
+      "severity": "info",
+      "message": "The subclasses of 'MilkDrink' ('Cappuccino', 'Cortado', 'FlatWhite', 'Latte', 'Macchiato') have no disjointness declared. Can anything be more than one of them?",
+      "nodes": [
+        "c.milk-drink"
+      ]
+    },
+    {
+      "rule": "scope-no-unneeded",
+      "severity": "info",
+      "message": "No competency question needs these classes (or their parent/child): 'Americano', 'Espresso', 'LongBlack', 'Lungo', 'Ristretto'.",
+      "nodes": [
+        "c.americano",
+        "c.espresso",
+        "c.long-black",
+        "c.lungo",
+        "c.ristretto"
+      ]
+    },
+    {
+      "rule": "scope-no-unneeded",
+      "severity": "info",
+      "message": "No competency question needs these slots: 'fatPercent', 'origin', 'pourOrder', 'pullVolumeMl'.",
+      "nodes": [
+        "s.fat-percent",
+        "s.origin",
+        "s.pour-order",
+        "s.pull-volume-ml"
+      ]
+    }
+  ]
+}

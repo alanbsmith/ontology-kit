@@ -1,0 +1,146 @@
+{
+  "currentStep": 8,
+  "steps": [
+    {
+      "order": 1,
+      "name": "Determine the domain and scope",
+      "items": [
+        {
+          "text": "Domain and purpose are written down",
+          "done": true
+        },
+        {
+          "text": "Users (and ideally maintainers) are named",
+          "done": true
+        },
+        {
+          "text": "At least three competency questions",
+          "done": true
+        },
+        {
+          "text": "At least one thing is explicitly out of scope",
+          "done": true
+        }
+      ],
+      "complete": true
+    },
+    {
+      "order": 2,
+      "name": "Consider reusing existing ontologies",
+      "items": [
+        {
+          "text": "Reuse has been considered and recorded",
+          "done": true
+        }
+      ],
+      "complete": true
+    },
+    {
+      "order": 3,
+      "name": "Enumerate important terms",
+      "items": [
+        {
+          "text": "At least 10 terms listed",
+          "done": true
+        }
+      ],
+      "complete": true
+    },
+    {
+      "order": 4,
+      "name": "Define the classes and the class hierarchy",
+      "items": [
+        {
+          "text": "A naming convention is set",
+          "done": true
+        },
+        {
+          "text": "At least two classes, organized with at least one is-a link",
+          "done": true
+        },
+        {
+          "text": "The class hierarchy has no known mistakes",
+          "done": true
+        },
+        {
+          "text": "You've stood back and looked at the whole tree, checking each is-a link against the \"Is this really a subclass?\" guide",
+          "done": null
+        }
+      ],
+      "complete": true
+    },
+    {
+      "order": 5,
+      "name": "Define the properties of classes (slots)",
+      "items": [
+        {
+          "text": "At least one slot",
+          "done": true
+        },
+        {
+          "text": "Every slot is attached to at least one class",
+          "done": true
+        }
+      ],
+      "complete": true
+    },
+    {
+      "order": 6,
+      "name": "Define the facets of the slots",
+      "items": [
+        {
+          "text": "Every slot has a value type and cardinality",
+          "done": true
+        },
+        {
+          "text": "The slots have no known mistakes",
+          "done": true
+        }
+      ],
+      "complete": true
+    },
+    {
+      "order": 7,
+      "name": "Create instances",
+      "items": [
+        {
+          "text": "At least a few instances (enough to answer one competency question end to end)",
+          "done": true
+        },
+        {
+          "text": "The instances have no known mistakes",
+          "done": true
+        }
+      ],
+      "complete": true
+    },
+    {
+      "order": 8,
+      "name": "Review against your questions, and iterate",
+      "items": [
+        {
+          "text": "Every competency question is linked to what answers it",
+          "done": false
+        },
+        {
+          "text": "Each question's family has been considered: wanted questions added, the rest recorded as out of scope",
+          "done": null
+        },
+        {
+          "text": "The whole ontology has no known mistakes",
+          "done": true
+        },
+        {
+          "text": "Every remaining issue is fixed or explained in a design decision",
+          "done": false
+        },
+        {
+          "text": "Someone who knows the domain has looked at it",
+          "done": null
+        }
+      ],
+      "complete": false
+    }
+  ],
+  "suggested": 8
+}
