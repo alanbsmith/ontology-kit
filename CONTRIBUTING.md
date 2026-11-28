@@ -249,12 +249,13 @@ New or tightened rules are not breaking by themselves, even when a rule's severi
 
 ### What 0.x means
 
-Versions before 1.0 promise nothing: any release may change the CLI, the file format or the format API, and the changelog says what did. The first release is 0.1.0 so that nobody reads it as stable. 1.0 means the CLI, the file format and the format API are stable under the rules above. Before 1.0:
+Versions before 1.0 promise nothing: any release may change the CLI, the file format or the format API, and the changelog says what did. The first release is 0.1.0 so that nobody reads it as stable. 1.0 means the CLI, the file format and the format API are stable under the rules above. Three conditions block 1.0:
 
-- The command and flag names, exit codes and `--json` shapes have been used for a while without renames, and the docs and skills describe all of them.
-- The file format has a documented upgrade path, and the `okb-lpg/3` files in the wild load without changes.
-- `@ontology-kit/reader` has been used by a real outside tool (the okb-mcp server is the candidate) without needing breaking changes.
-- Releases have gone out through the workflow below, with trusted publishing and provenance, a few times without manual fixes.
+- **A stable CLI.** Two minor releases in a row (the soak) with no breaking change to command or flag names, exit codes or `--json` shapes, and the docs and skills describing all of them. The soak starts after the last feature milestone.
+- **A format upgrade path.** The upgrade path is documented, and the `okb-lpg/3` files in the wild load without changes.
+- **An outside tool on the reader.** `@ontology-kit/mcp`, or another tool, depends only on the published `@ontology-kit/reader` exports and needs no breaking reader change. An independent outside user is welcome but not required.
+
+Releases that go out cleanly through the workflow below are not a separate condition; the soak releases will be clean ones anyway. A prerelease, such as a release candidate, can ship at any time before 1.0 (see [Alpha releases](#alpha-releases)).
 
 ### The changelog
 
