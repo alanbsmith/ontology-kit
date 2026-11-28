@@ -25,18 +25,18 @@ describe("alpha versions", () => {
     assert.throws(() => nextMinor("0.3.0-alpha.1"), /not a stable/);
   });
 
-  it("numbers an alpha by the total commit count, ignoring alpha tags", () => {
+  it("numbers an alpha by the commits since the stable release, ignoring alpha tags", () => {
     const root = repo();
     commit(root, "one");
     git(root, "tag", "-a", "v0.1.0", "-m", "v0.1.0");
     commit(root, "two");
     git(root, "tag", "-a", "v0.2.0", "-m", "v0.2.0");
-    assert.equal(alphaVersion(root), "0.3.0-alpha.2");
+    assert.equal(alphaVersion(root), "0.3.0-alpha.0");
     commit(root, "three");
     commit(root, "four");
     git(root, "tag", "-a", "v0.3.0-alpha.2", "-m", "alpha");
     commit(root, "five");
-    assert.equal(alphaVersion(root), "0.3.0-alpha.5");
+    assert.equal(alphaVersion(root), "0.3.0-alpha.3");
   });
 
   it("keeps growing when a forward merge makes a newer stable patch tag reachable", () => {
@@ -46,7 +46,7 @@ describe("alpha versions", () => {
     git(root, "switch", "-q", "-c", "prerelease/alpha");
     for (const m of ["a1", "a2", "a3", "a4"]) commit(root, m);
     const before = alphaVersion(root);
-    assert.match(before, /^0\.4\.0-alpha\.5$/);
+    assert.match(before, /^0\.4\.0-alpha\.4$/);
     git(root, "switch", "-q", "main");
     commit(root, "fix");
     git(root, "tag", "-a", "v0.3.1", "-m", "v0.3.1");
