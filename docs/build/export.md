@@ -1,6 +1,6 @@
 # Export
 
-Your ontology lives in three plain JSON files, which suit okb and git. A graph database or an app wants something else: nodes with labels and properties, ready to load. `okb export` writes your **data** that way, as JSON or as an openCypher script for Neo4j, Neptune or Memgraph. The files in your folder don't change.
+Your ontology lives in three plain JSON files, which suit okb and git. A graph database or an app wants something else: nodes with labels and properties, ready to load. `okb export` writes your **data** that way, as JSON, as an openCypher script for Neo4j, Neptune or Memgraph, or as CSV files for the Neo4j and Neptune bulk loaders. okb only writes files. It never connects to a database. The files in your folder don't change.
 
 The ontology file format itself is in [File format](../FORMAT.md). This page covers the export. Either way, model the _meaning_ first (see _Model the domain, not the database_ in [Method](../METHOD.md)).
 
@@ -59,6 +59,8 @@ House Latte is one node with three class labels (its class, the class above it a
 ```bash
 okb export --format cypher --out wine.cypher        # openCypher script (Neo4j, Memgraph, Neptune) you can load again
 okb export --format cypher --style simple --out wine.cypher  # one CREATE per node and edge, for reading or an empty database
+okb export --format neo4j-csv --out wine-neo4j       # nodes.csv, relationships.csv and import.sh for neo4j-admin database import
+okb export --format neptune-csv --out wine-neptune   # nodes.csv and relationships.csv for the Neptune bulk loader
 okb export --out wine.json                          # {nodes: [{id, labels, properties}], relationships: [{type, from, to, properties}]}
 okb export --with-schema --out wine-full.json       # also the class graph: (:OkbClass) nodes, IS_A, INSTANCE_OF, class-level values
 okb export --no-inherited ...                       # don't copy fixed class values onto instances
@@ -78,6 +80,65 @@ With `--with-schema`, the coffee menu's export grows from 1 node to 6 nodes and 
 - **Every `rule` property points at an exported `OkbRule` node.** With `--no-rules` the property is removed from links, since the id would point at nothing.
 
 The coffee ontology has no rules, so its export has none. Rules come from [extracting them from documents](../EXTRACTION-PIPELINE.md), which also explains why only verified ones leave the toolkit.
+
+## Bulk-load CSV
+
+For a large ontology, a database's own bulk loader is much faster than running a script. `--format neo4j-csv` and `--format neptune-csv` write the node and relationship files those loaders read. `--out` names a folder, which okb creates. All three formats agree on labels, ids and property names: every node has the `OkbNode` label, its class labels and an `okbId` property, and a relationship's ends are `okbId` values.
+
+### Neo4j: `neo4j-admin database import`
+
+```bash
+okb export --format neo4j-csv --out wine-neo4j
+cd wine-neo4j
+sh import.sh
+```
+
+The folder holds `nodes.csv` (header `okbId:ID,:LABEL,name:string,...`), `relationships.csv` (`:START_ID,:END_ID,:TYPE,...`, left out when there are no relationships) and `import.sh`, which holds the command. okb doesn't run it. It is the same as typing:
+
+```bash
+neo4j-admin database import full okb \
+  --nodes="$PWD/nodes.csv" \
+  --relationships="$PWD/relationships.csv" \
+  --array-delimiter=';' \
+  --multiline-fields=true
+```
+
+- **It loads a new database** (here named `okb`), with the server stopped or with that database not yet created. Add `--overwrite-destination` to replace an existing one. To add to a running database, use `neo4j-admin database import incremental` or the Cypher script instead.
+- **The array delimiter is whatever okb found safe.** Labels and list values share one delimiter. okb uses `;`, then `|`, then a control character, whichever doesn't appear in any label or list item, and writes it into `import.sh`. Use the command in the file rather than the one above.
+- **Property types come from the values**: `string`, `long`, `double`, `boolean`, and `[]` for a property that holds a list anywhere. A column that holds whole numbers and decimals becomes `double`, so `2` loads as `2.0`. A column that mixes other types becomes `string`.
+- **Constraints aren't imported.** After the import, create the uniqueness constraint the Cypher script would have: `CREATE CONSTRAINT okb_id_unique IF NOT EXISTS FOR (n:OkbNode) REQUIRE n.okbId IS UNIQUE;`
+
+### Neptune: the openCypher bulk loader
+
+```bash
+okb export --format neptune-csv --out wine-neptune
+aws s3 cp wine-neptune s3://YOUR-BUCKET/okb/ --recursive
+```
+
+The folder holds `nodes.csv` (`:ID,:LABEL,okbId:String,name:String,...`) and `relationships.csv` (`:ID,:START_ID,:END_ID,:TYPE,...`). Labels are separated by `;`, and each relationship gets an `:ID` made from its type and ends (`MAKER:i.a:i.b`), which the loader needs by default and which also makes a repeated relationship load once. Then start the load from a host inside the cluster's VPC:
+
+```bash
+curl -X POST https://YOUR-CLUSTER-ENDPOINT:8182/loader \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "source": "s3://YOUR-BUCKET/okb/",
+    "format": "opencypher",
+    "iamRoleArn": "arn:aws:iam::ACCOUNT:role/NeptuneLoadFromS3",
+    "region": "us-east-1",
+    "userProvidedEdgeIds": "TRUE"
+  }'
+```
+
+The bucket must be in the cluster's region, and the role must be able to read it. See Amazon's _Bulk loader_ and _openCypher data format_ pages for the rest. **Lists are the one difference**: Neptune's CSV format has no list columns, so a list value is written as JSON text in a `String` column (`["a","b"]`) and the export says which properties. Neptune has no uniqueness constraint, so rely on the loader's merge of repeated ids.
+
+The Neptune files were checked against Amazon's documented header names and types, not loaded into a real Neptune cluster.
+
+### What both CSV formats do the same
+
+- **Quoting follows RFC 4180.** A value with a comma, a quote or a line break is quoted, and a quote inside it is doubled. Both loaders read multi-line values (Neo4j needs `--multiline-fields=true`, which `import.sh` sets).
+- **An empty field means no value.** An absent property, an empty list and an empty string all load as no property. The Cypher script keeps an empty string.
+- **Repeated relationships merge**, as in the Cypher script: two with the same type and ends load once, and the last one's properties win.
+- **Fewer properties than columns is fine.** Each file's header is the union of the properties its rows use, so a node that lacks one leaves the field empty.
 
 ## The export format
 

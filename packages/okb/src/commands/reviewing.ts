@@ -102,15 +102,15 @@ export const reviewing: Command[] = [
   {
     name: "export",
     group: "Reviewing and sharing",
-    summary: "write JSON or openCypher",
-    description: "Writes the ontology as JSON or as openCypher, ready for Neo4j, Neptune or Memgraph. Instances become nodes labeled with their classes.",
+    summary: "write JSON, openCypher or bulk-load CSV",
+    description: "Writes the ontology as JSON, as openCypher, or as CSV files for the Neo4j and Neptune bulk loaders (okb writes files and never connects to a database). Instances become nodes labeled with their classes.",
     forms: [
       {
         description: "Prints the export, or writes it to a file.",
-        examples: ["okb export --format cypher --out wine.cypher"],
+        examples: ["okb export --format cypher --out wine.cypher", "okb export --format neo4j-csv --out wine-neo4j"],
         args: [
-          ["--format", "json or cypher", "The output format. Defaults to json."],
-          ["--out", "path", "Write to this file instead of printing."],
+          ["--format", "json, cypher, neo4j-csv or neptune-csv", "The output format. Defaults to json. The two CSV formats are bulk-loader files (`neo4j-admin database import`, Neptune bulk loader) and write several files into the folder --out names."],
+          ["--out", "path", "Write to this file instead of printing. For neo4j-csv and neptune-csv it is a folder, which is required."],
           ["--style", "batched or simple", "For cypher: batched (default) is a constraint plus UNWIND/MERGE batches you can load again; simple is one readable CREATE per node and edge, for an empty database."],
           ["--with-schema", "flag", "Include classes and slots, not only instances."],
           ["--no-inherited", "flag", "Leave out values an instance inherits from its class."],
@@ -121,8 +121,11 @@ export const reviewing: Command[] = [
         cheat: { example: "okb export --format cypher --out wine.cypher", description: "Export for a graph database" },
         run: (ctx) => {
           const o = ctx.opts;
-          const { fmt, graph, text } = exportOntology(ctx.load(), { format: o.format, out: o.out, style: o.style, schema: o["with-schema"], noInherited: o["no-inherited"], noRules: o["no-rules"], includeUnverified: o["include-unverified"] });
-          if (o.out) {
+          const { fmt, graph, text, files } = exportOntology(ctx.load(), { format: o.format, out: o.out, style: o.style, schema: o["with-schema"], noInherited: o["no-inherited"], noRules: o["no-rules"], includeUnverified: o["include-unverified"] });
+          if (o.out && files) {
+            for (const [name, body] of Object.entries(files)) ctx.write(`${o.out}/${name}`, body);
+            ctx.print(renderExportWritten(o.out, graph, fmt, Object.keys(files)));
+          } else if (o.out) {
             ctx.write(o.out, text);
             ctx.print(renderExportWritten(o.out, graph, fmt));
           } else ctx.printRaw(text);

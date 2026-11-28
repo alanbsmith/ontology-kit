@@ -2,8 +2,8 @@
  * The runners a command record uses through its `Ctx`: load the folder, change it under the
  * lock, print. Records never touch the filesystem, the lock or `console` themselves.
  */
-import { writeFileSync } from "node:fs";
-import { resolve as resolvePath } from "node:path";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, resolve as resolvePath } from "node:path";
 import { OkbError, Ontology } from "@ontology-kit/reader";
 import type { Notes } from "./ops.ts";
 import { formatNotes } from "./render.ts";
@@ -63,7 +63,11 @@ function makeCtx(commands: readonly Command[], opts: Record<string, any>, args: 
     say,
     print,
     printRaw: (text) => void process.stdout.write(text),
-    write: (path, text) => writeFileSync(resolvePath(path), text),
+    write: (path, text) => {
+      const full = resolvePath(path);
+      mkdirSync(dirname(full), { recursive: true });
+      writeFileSync(full, text);
+    },
     exit: (code) => void (process.exitCode = code),
   };
 }

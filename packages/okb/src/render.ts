@@ -608,6 +608,7 @@ export function renderDiagramWritten(out: string): string {
   return `Wrote ${out}. Open it in GitHub, VS Code (Markdown preview), or mermaid.live.`;
 }
 
-export function renderExportWritten(out: string, g: { nodes: unknown[]; relationships: unknown[]; notes: string[] }, fmt: string): string[] {
-  return [`Wrote ${out}: ${g.nodes.length} nodes, ${g.relationships.length} relationships (${fmt}).`, ...g.notes.map((n) => c.dim("  " + n))];
+export function renderExportWritten(out: string, g: { nodes: unknown[]; relationships: unknown[]; notes: string[] }, fmt: string, files?: string[]): string[] {
+  const where = files ? `${out}/ (${files.join(", ")})` : out;
+  return [`Wrote ${where}: ${g.nodes.length} nodes, ${g.relationships.length} relationships (${fmt}).`, ...g.notes.map((n) => c.dim("  " + n))];
 }

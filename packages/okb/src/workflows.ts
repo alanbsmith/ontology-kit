@@ -8,6 +8,7 @@ import { OkbError, Ontology, type OkbNode } from "@ontology-kit/reader";
 import { duplicateQuotes, loadSourcePages, runChecks } from "./checks.ts";
 import { MetaKB, type Explainable } from "./metakb.ts";
 import { exportGraph, toCypher } from "./export.ts";
+import { CSV_FORMATS, toCsvFiles, toNeo4jCsv, type CsvFiles, type CsvFormat } from "./export-csv.ts";
 import { diffOntologies } from "./diff.ts";
 import { installSkills, skillsStatus } from "./skills.ts";
 import * as ops from "./ops.ts";
@@ -200,14 +201,20 @@ export function releaseVerify(dir: string) {
   return verifyRelease(resolve(dir));
 }
 
-/** `okb export`: the graph, as text. The format follows --out's extension when --format is left out. */
+/** `okb export`: the graph, as text, or for the CSV formats a set of files for `--out` (a folder). The format follows --out's extension when --format is left out. */
 export function exportOntology(ont: Ontology, o: { format?: string; out?: string; schema?: boolean; noInherited?: boolean; noRules?: boolean; includeUnverified?: boolean; style?: string }) {
   const fmt = o.format ?? (o.out?.endsWith(".cypher") || o.out?.endsWith(".cql") ? "cypher" : "json");
-  if (!["json", "cypher"].includes(fmt)) throw new OkbError("--format must be json or cypher.");
+  const csv = CSV_FORMATS.includes(fmt as CsvFormat);
+  if (!["json", "cypher"].includes(fmt) && !csv) throw new OkbError("--format must be json, cypher, neo4j-csv or neptune-csv.");
   if (o.style !== undefined && !["batched", "simple"].includes(o.style)) throw new OkbError("--style must be batched or simple.");
   if (o.style !== undefined && fmt !== "cypher") throw new OkbError("--style only applies to --format cypher.");
+  if (csv && !o.out) throw new OkbError(`--format ${fmt} writes several files, so give a folder with --out.`);
   const graph = exportGraph(ont, { inherited: !o.noInherited, schema: o.schema, rules: !o.noRules, unverified: o.includeUnverified });
-  return { fmt, graph, text: fmt === "cypher" ? toCypher(graph, { style: o.style as "batched" | "simple" | undefined }) : JSON.stringify(graph, null, 2) + "\n" };
+  if (csv) {
+    const { files, notes } = toCsvFiles(graph, fmt as CsvFormat);
+    return { fmt, graph: { ...graph, notes: [...graph.notes, ...notes] }, text: "", files: files as CsvFiles, loadCommand: fmt === "neo4j-csv" ? toNeo4jCsv(graph).command : undefined };
+  }
+  return { fmt, graph, text: fmt === "cypher" ? toCypher(graph, { style: o.style as "batched" | "simple" | undefined }) : JSON.stringify(graph, null, 2) + "\n", files: undefined, loadCommand: undefined };
 }
 
 /** `okb instance set`: move to other classes, assign values, change the description, in that order. */
