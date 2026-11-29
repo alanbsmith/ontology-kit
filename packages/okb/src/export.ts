@@ -1,6 +1,10 @@
 /**
  * `okb export`: writes the ontology's DATA the way a graph database expects it.
  *
+ * It reads the ontology directly, not through the reader's query layer (query.ts, decision 0034): the export needs
+ * raw typed values, edge properties and inheritance details (which class a value came from) that the layer's
+ * name-based results don't carry.
+ *
  * In the okb file, classes are nodes (so the schema itself can be queried and
  * validated). In a graph database you usually want the opposite: each instance is a
  * node labeled with its class and every ancestor class (labels are flat, so
@@ -299,7 +303,7 @@ export interface CypherOptions {
   style?: "batched" | "simple";
 }
 
-/** openCypher script (Neo4j, Memgraph, Amazon Neptune). The default style is idempotent: loading it twice gives the same graph. */
+/** openCypher script (Neo4j, Memgraph, Amazon Neptune). The default style is idempotent for what it writes: loading it again gives the same graph with the new values. It sets every property of the nodes and relationships it writes (`SET n = row`), and deletes nothing. */
 export function toCypher(g: ExportGraph, opts: CypherOptions = {}): string {
   return opts.style === "simple" ? simpleCypher(g, opts.release) : batchedCypher(g, opts.release);
 }

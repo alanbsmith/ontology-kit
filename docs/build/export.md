@@ -156,7 +156,7 @@ The script runs in an order that is safe to stop and run again:
 1. **Guard.** It checks that the database's `(:OkbRelease)` node holds the starting version and fails before anything changes if not (a database at another version, or one that never had the node).
 2. Deletes removed relationships, then removes removed nodes with `DETACH DELETE`.
 3. `REMOVE`s properties and labels that a changed node no longer has.
-4. `MERGE`s added and changed nodes and relationships with `SET +=`, so properties other systems added to a node stay.
+4. `MERGE`s added and changed nodes and relationships with `SET +=`, which updates the properties that changed and doesn't touch the ones it doesn't mention, so properties other systems added to a node stay.
 5. Moves the `(:OkbRelease)` version to the new release. This is last, so a run that failed half-way still passes the guard when you run it again, and a run that finished is refused if you run it twice.
 
 The guard is `RETURN 1 / 0` in disguise, so a wrong version shows up as a `/ by zero` error from `cypher-shell` (which stops at the first error by default). The comment above the statement says what it means. `DETACH DELETE` also removes any relationships other systems attached to a removed node.
@@ -185,7 +185,14 @@ Run the `.cypher` script in your graph database's query tool, or pipe it to `cyp
 cypher-shell -f coffee.cypher
 ```
 
-The default script is **idempotent**. Nodes are `MERGE`d on `okbId` and relationships on their two ends and type, and every property is set from the export, so loading it a second time, or after you change the ontology, gives the same graph with the new values and no clearing step. It doesn't remove nodes or relationships you've since deleted from the ontology. To drop those, clear the earlier import first: `MATCH (n:OkbNode) DETACH DELETE n;`. Two relationships with the same type and the same ends merge into one.
+The default script is **idempotent** for what the export writes: loading it a second time, or after you change the ontology, gives the same graph with the new values and no clearing step. Nodes are `MERGE`d on `okbId` and relationships on their two ends and type, and two relationships with the same type and the same ends merge into one.
+
+okb **owns the properties** on the `OkbNode` nodes and the relationships it writes. Each load runs `SET n = row`, which replaces every property on the node with the ones in the export, so:
+
+- A property another system added to such a node is removed on the next load.
+- A property you removed from the ontology disappears from the node.
+
+okb doesn't delete what it no longer writes. A node, label or relationship that left the ontology stays in the database. To drop those, clear the earlier import first: `MATCH (n:OkbNode) DETACH DELETE n;`. If other systems add properties to these nodes, use the change set below, which leaves properties it doesn't mention alone.
 
 `--style simple` writes one `CREATE` per node and one `MATCH ... CREATE` per relationship, with no constraint and no label on the lookups. It's easier to read, so use it for a small ontology or to teach what the export means. It isn't safe to load twice, because each load adds the nodes again, and it slows down quickly as the ontology grows, since each relationship scans every node. Neptune and other engines without constraint support need it or a copy of the default script without its first statement. Memgraph writes the constraint differently: `CREATE CONSTRAINT ON (n:OkbNode) ASSERT n.okbId IS UNIQUE;`.
 
