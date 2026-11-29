@@ -112,6 +112,17 @@ The meaning of each shape:
 
 What the layer leaves out, on purpose: free-text search and ranking, the `type` and `limit` options, the `allows` filter on a class's permitted values, the rule results and evidence of the MCP tools (`okb-mcp`), and punctuation-insensitive matching. Those stay in the MCP package or wait for a decision. A key the shapes don't list is refused, not ignored.
 
+**What is stable.** The query layer follows the same [semver rules](#versions-and-semver) as the other exports, so once 1.0 ships these are promised:
+
+- The query shapes: which keys each one takes and what they mean, as described above.
+- The result types (`{kind, hits}` and the hit types in the table).
+- The reader's other exports, whose names `packages/reader/tests/reader-api.test.ts` pins.
+- The `--json` shape of `okb query` and `okb show`. `packages/okb/tests/json-snapshots.test.ts` pins a sample of each in `packages/okb/tests/snapshots/`. The `query` sample is one `traverse`, so the `find` and `slots` hit types rest on their TypeScript types alone.
+
+These are not promised, and may change in any release: the text output of the MCP tools, search ranking and relevance, and what `okb show` prints without `--json`.
+
+`okb query` takes the same one-key object a stored question uses, so a query that works there works in a question. See [Review and iterate](build/review.md) for how to run one. A program that wants answers from a KB should call this layer, or `okb query`, rather than load the files into a database (see [Load a KB into a graph database](build/load-a-graph-database.md)).
+
 ## Edge types
 
 | Type                          | From → To                                      | Meaning                                                                                                     |

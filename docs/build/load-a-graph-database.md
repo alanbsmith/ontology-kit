@@ -4,6 +4,8 @@ This page takes a KB from `okb release` to a loaded graph database, and then kee
 
 Want a throwaway database on your laptop to explore instead? Use the [Graph playground](graph-playground.md). This page is for a database your team keeps.
 
+Does your program only need answers, such as the instances of a class or what a slot gives for one thing? Skip the database. Call the reader's [query layer](../FORMAT.md#the-query-layer-library-api), or run `okb query` from the command line (see [Review and iterate](review.md)). Both read the okb files directly.
+
 ## What you need
 
 - okb, installed as in [Quickstart](../getting-started/quickstart.md), and git.
