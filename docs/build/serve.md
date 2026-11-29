@@ -134,7 +134,9 @@ It needs `--quotes full`. The document's own text holds the quotes, so with `loc
 
 ## Skills
 
-A tool tells an agent what it can ask. A skill tells it how to ask well. The package bundles one, [`query-kb`](../../packages/mcp/skills/query-kb), which teaches an agent to work through the tools above. Add it to your agent's skills, next to the server.
+A tool tells an agent what it can ask. A skill tells it how to ask well. The package bundles one, [`query-kb`](../../packages/mcp/skills/query-kb), which teaches an agent to work through the tools above.
+
+The server offers its skills through the [MCP skills extension](https://modelcontextprotocol.io/extensions/skills/overview), so a host that supports it lists and loads them with no install step. It serves `query-kb` and any skills in the KB's own `skills/` folder, one folder per skill (see [the file format](../FORMAT.md#skills-the-kb-ships)). That lets the team that keeps a KB ship its own guidance with it, such as "choosing a component". The server checks each skill when it starts, and each file comes with a SHA-256 digest that stays the same until the file changes, because hosts ask you to approve a skill again when it does. Hosts are still adding support, so a host that doesn't support the extension can't see them: add `query-kb` to its skills yourself, next to the server. To compare an agent with and without skills, start the server with `--no-skills`.
 
 ## Competency questions as checks
 

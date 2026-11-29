@@ -333,6 +333,24 @@ Where it differs from the Canvas KB's manifest: the Canvas KB keeps `manifest.js
 
 `okb release verify` checks that every pinned file exists and matches its SHA-256, and that `okb.json` carries the manifest's version. It changes nothing and exits 1 on a difference, so a server or CI job can run it before it trusts the files. After a release, any edit to the folder makes it fail until the next release, which is the point: the version names exact bytes.
 
+## Skills the KB ships
+
+A KB folder may hold a `skills/` folder with skills the KB's own authors wrote, such as "choosing a component" in a design-system KB. okb itself never reads it: the three graph files are the KB, and `okb validate` and `okb check` ignore `skills/`. The MCP server (`okb-mcp`, see [Serve your KB to an agent](build/serve.md)) serves what is in it to a host that supports the [MCP skills extension](https://modelcontextprotocol.io/extensions/skills/overview).
+
+```text
+skills/
+  choosing-a-component/
+    SKILL.md              required
+    references/guide.md   any other files, in any folders
+```
+
+- **One folder per skill.** The folder name is the skill's name: lowercase letters, digits and single hyphens, at most 64 characters. Folders and files that start with a dot are skipped.
+- **`SKILL.md` starts with YAML frontmatter** holding a `name` that matches the folder and a `description` of at most 1,024 characters. Other keys are passed through unchanged.
+- **Limits.** `SKILL.md` is at most 100,000 bytes. A skill has at most 512 files and 16 MiB in all, and can't contain symbolic links. A skill can't take the name of a skill the server bundles, such as `query-kb`.
+- **Name the tools directly.** The extension doesn't say how a skill refers to the server's tools, so write their names (`find`, `get`, `list_rules`) in the text.
+
+The server checks every skill when it starts and stops with a message that names the folder if one breaks a rule. `okb release` doesn't copy `skills/` into a release, so a skill is served as it is in the folder.
+
 ## Exporting to a graph database
 
 `okb export` writes the data as JSON or as an openCypher script for Neo4j, Neptune and Memgraph (the `okb-export/2` format). What it writes, its options and an example are on the [Export](build/export.md) page.

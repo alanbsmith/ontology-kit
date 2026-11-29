@@ -40,6 +40,7 @@ The milestone's issues are merged, and 0.3.0 is released with:
 - 2026-11-28: #186 built decision 0033: a marker, `okb.json` renamed last, roll-forward on load and edit, flushed temp files (see the decision for the cost).
 - 2026-11-29: #192 audit of the public surface (reader, query layer, MCP server, CLI `--json` and exports) written up below.
 - 2026-11-29: #192 recommendations 1 to 4 built (`read_source` hardening, `localPath` only with `read_source`, `readSource: { root }`, ten `Ontology` methods `@internal`); 5 done too (`literalValue` no longer exported); 6 decided: keep `EVIDENCE_MODES`.
+- 2026-11-29: #96 `okb-mcp` serves skills through the MCP skills extension (SEP-2640): `skills/list`, `skills/get`, files at `skill://<name>/...`, digests from file bytes. A KB's own skills live in `<kb>/skills/`; `--no-skills` and `skills: false` turn it off. The SDK (1.32) has no support, so the methods sit on its low-level handlers; hosts on the newer stateless protocol revision need an SDK that speaks it.
 
 ## API surface review (#192)
 

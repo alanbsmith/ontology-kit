@@ -10,6 +10,8 @@ A skill is a folder with a `SKILL.md` file that teaches Claude how to do one job
 | [ontology-maintainer](#ontology-maintainer)             | Keep an existing KB current: docs changed, a fix, a rename, a release. | [Maintain a KB with a team](../build/maintaining.md) |
 | [ontology-signoff](#ontology-signoff)                   | Confirm that a KB's rules are right: a first review, or a change.      | [Sign off on a KB](../build/sign-off.md)             |
 
+The `okb-mcp` server ships a sixth skill, `query-kb`, and serves it, and any skills a KB keeps in its own `skills/` folder, to agents through MCP. See [Serve your KB to an agent](../build/serve.md#skills).
+
 ## ontology-coach
 
 Coaches someone who has never built an ontology through the eight steps of the [method](../METHOD.md). It asks at most two questions at a time, explains each idea just before it's needed, runs the commands, and records your choices as design decisions. It leaves you with an ontology that passes `okb validate` and a record of why it looks the way it does.

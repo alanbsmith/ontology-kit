@@ -55,6 +55,7 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@ontology-kit/reader": "workspace:*",
+    "yaml": "^2.8.0",
     "zod": "^4.6.5"
   },
   "devDependencies": {

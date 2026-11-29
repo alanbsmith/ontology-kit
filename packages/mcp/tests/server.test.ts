@@ -148,7 +148,7 @@ test("--snapshot-id and --snapshot-version serve the eval-kit://snapshot resourc
 });
 
 test("without the snapshot flags there are no resources; one flag alone is refused", async () => {
-  const client = await connect();
+  const client = await connect("--no-skills"); // skill files are resources too, so turn them off
   try {
     assert.equal(client.getServerCapabilities()?.resources, undefined);
   } finally {

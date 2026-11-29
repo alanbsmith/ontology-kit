@@ -4,6 +4,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { Ontology } from "@ontology-kit/reader";
 import { z } from "zod";
 import { OkbMcpError } from "./errors.ts";
+import { loadSkills, serveSkills } from "./skills.ts";
 import { readSource } from "./source.ts";
 import { describeOntology, find, get, listRules, traverse, type Evidence } from "./tools.ts";
 
@@ -21,6 +22,12 @@ export interface ServerOptions {
    * JSON `{"id", "version"}`. It's a resource, not a tool, so the model never sees it. Default: not served.
    */
   snapshot?: Snapshot;
+  /**
+   * Serve skills through the MCP skills extension: the bundled `query-kb` skill and the skill folders in
+   * `<root>/skills/`, where `root` is the ontology folder (`loadForServing` returns it). `false` serves none and
+   * the server advertises no skills capability. Default: the bundled skill only; pass `{ root }` for the KB's own.
+   */
+  skills?: false | { root?: string };
 }
 
 export interface Snapshot {
@@ -65,7 +72,7 @@ function evidenceWording(evidence: Evidence) {
  * Builds the server for an ontology. The ontology is served as given: to hold back rules that aren't
  * verified, load it with `loadForServing`.
  */
-export function createServer(ont: Ontology, { evidence = "full", readSource: readSourceOptions, snapshot }: ServerOptions = {}): McpServer {
+export function createServer(ont: Ontology, { evidence = "full", readSource: readSourceOptions, snapshot, skills }: ServerOptions = {}): McpServer {
   const withReadSource = readSourceOptions !== undefined;
   if (withReadSource && !readSourceOptions.root) throw new OkbMcpError("read_source needs the ontology folder: pass `readSource: { root }`, where root is what loadForServing returns.");
   if (withReadSource && evidence !== "full") {
@@ -190,6 +197,8 @@ export function createServer(ont: Ontology, { evidence = "full", readSource: rea
       (uri) => ({ contents: [{ uri: uri.href, mimeType: "application/json", text: report }] }),
     );
   }
+
+  if (skills !== false) serveSkills(server, loadSkills(skills?.root));
 
   return server;
 }

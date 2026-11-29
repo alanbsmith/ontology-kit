@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Usage: node src/cli.ts <ontology-folder> [--quotes full|locator|none] [--include-unverified] [--read-source]
+// Usage: node src/cli.ts <ontology-folder> [--quotes full|locator|none] [--include-unverified] [--read-source] [--no-skills]
 //        [--snapshot-id <id> --snapshot-version <version>]
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -9,7 +9,7 @@ import { loadForServing } from "./serving.ts";
 import { createServer } from "./server.ts";
 import { EVIDENCE_MODES, type Evidence } from "./tools.ts";
 
-const USAGE = `Usage: okb-mcp <ontology-folder> [--quotes full|locator|none] [--include-unverified] [--read-source]
+const USAGE = `Usage: okb-mcp <ontology-folder> [--quotes full|locator|none] [--include-unverified] [--read-source] [--no-skills]
                       [--snapshot-id <id> --snapshot-version <version>]
 
 Serves an okb ontology (the folder with okb.json, nodes.jsonl and edges.jsonl) over MCP on stdio.
@@ -26,6 +26,10 @@ Serves an okb ontology (the folder with okb.json, nodes.jsonl and edges.jsonl) o
                          line range, from the files the ontology's sources name. Off by default,
                          because it gives the agent the documents as well as the structure.
                          Works only with --quotes full, since the documents contain the quotes.
+
+  --no-skills            don't serve skills. By default the server serves its bundled query-kb
+                         skill and the skills in the KB's skills/ folder through the MCP skills
+                         extension. Turn them off to compare an agent with and without them.
 
   --snapshot-id <id> --snapshot-version <version>
                          report which data this is as the eval-kit://snapshot resource, JSON
@@ -46,6 +50,7 @@ const { positionals, values } = (() => {
         quotes: { type: "string" },
         "include-unverified": { type: "boolean" },
         "read-source": { type: "boolean" },
+        "no-skills": { type: "boolean" },
         "snapshot-id": { type: "string" },
         "snapshot-version": { type: "string" },
         help: { type: "boolean", short: "h" },
@@ -92,6 +97,15 @@ if (held.rules > 0) {
       `${held.links ? ` and ${held.links} link${held.links === 1 ? "" : "s"} they justify` : ""}. Use --include-unverified to serve them.`,
   );
 }
-await createServer(ontology, { evidence: quotes as Evidence, readSource: values["read-source"] ? { root } : undefined, snapshot }).connect(
-  new StdioServerTransport(),
-);
+let server: ReturnType<typeof createServer>;
+try {
+  server = createServer(ontology, {
+    evidence: quotes as Evidence,
+    readSource: values["read-source"] ? { root } : undefined,
+    snapshot,
+    skills: values["no-skills"] ? false : { root },
+  });
+} catch (err) {
+  fail(err instanceof OkbMcpError ? err.message : String(err));
+}
+await server.connect(new StdioServerTransport());
