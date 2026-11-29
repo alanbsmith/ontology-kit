@@ -194,6 +194,70 @@ To go from 1.0.0 to a later release, apply each change set in order (`1.0.0` to 
 
 The change set reads what each release's export holds, not the okb files, so a changed inherited value or rule verification shows up in it too. A database loaded from the bulk CSV and then given the version statement takes a change set the same way.
 
+## Read the KB files from your own program
+
+The loader above calls `okb export`, which reads the KB through okb, so it is safe. A script, an app or a loader of your own that opens `nodes.jsonl`, `edges.jsonl` and `okb.json` directly has one risk to handle: okb may be saving while you read.
+
+A save writes three files one after another, so for a moment they can be a mix of old and new, such as a node whose edge isn't there yet. In a test where one process saved in a loop and another read, 5% of 20 thousand reads saw a mix. If okb is killed in the middle, the mix can stay until the next okb command that writes finishes the save. okb's own commands handle this for you. Your program has to as well.
+
+### The easy way: use the reader package
+
+`@ontology-kit/reader` is the library okb itself uses. `Ontology.load` waits for the lock, finishes an interrupted save and rereads if a save started while it read:
+
+```js
+import { Ontology } from "@ontology-kit/reader";
+
+const kb = Ontology.load("espresso-kb");
+console.log(kb.nodes.length, "nodes");
+```
+
+This is the best choice when your program is in Node. One caution: because it finishes an interrupted save, `Ontology.load` can write to the folder, so it needs a folder you can write to.
+
+### The safe way for any language: read a release
+
+A numbered release can't be mid-save. `okb release` copies the three files into `releases/<version>/`, and git keeps the committed copy as it was. Read the tagged copy and no save can touch it:
+
+```bash
+git show v1.0.0:releases/1.0.0/nodes.jsonl
+git show v1.0.0:releases/1.0.0/edges.jsonl
+git show v1.0.0:releases/1.0.0/okb.json
+```
+
+Use this for a loader that runs in CI or on a server. It also tells you which version you loaded.
+
+### The hard way: read the files and watch for a save
+
+If you must read the live folder, know what okb leaves there. All three are git-ignored.
+
+| File              | What it means                                                                                                                                                                                        |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.okb.lock`       | An okb command that changes the folder is running. The file holds its process id. A crashed command can leave it behind, and okb takes it over once its process is gone.                             |
+| `.okb.saving.tmp` | A save started. It renames `nodes.jsonl.tmp`, `edges.jsonl.tmp` and `okb.json.tmp` over the real files, in that order, and deletes this marker last. Any `.tmp` files left are the rest of the save. |
+
+While either file exists, the three files may be a mix, so don't read them. Wait a moment and look again, or stop with an error. Don't finish the save yourself by renaming the `.tmp` files. That is okb's job, because it needs the lock and checks the files first. A program that must not write to the folder should only wait or fail.
+
+A loader in Node can wait like this:
+
+```js
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+
+function saving(dir) {
+  return existsSync(join(dir, ".okb.lock")) || existsSync(join(dir, ".okb.saving.tmp"));
+}
+
+async function waitForQuiet(dir, seconds = 10) {
+  for (let i = 0; i < seconds * 10 && saving(dir); i++) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  if (saving(dir)) throw new Error(`${dir} is being saved. Try again, or run an okb command there.`);
+}
+```
+
+Call `waitForQuiet` before you read. A marker with no running command stays until an okb command that changes the folder finishes the save, so `waitForQuiet` will give up in that case. Run any okb command in the folder, such as `okb status`, which finishes the save, or read a release instead.
+
+This narrows the risk but doesn't remove it: a save can start the instant after your check. **Don't read the files again and again until two reads match.** A save that stops between two renames, or one from an older okb that wrote no marker, leaves a mix that two reads can both give you. If you need a guarantee, use the reader package or read a release.
+
 ## What was checked
 
 This page's steps were run, not only written. The espresso release, the Cypher export, the change set and its wrong-version guard ran against a real Neo4j 2026.07.1 on a local port. The bulk import (`neo4j-admin database import`) loaded the 1.0.0 CSV files, and the version statement and change set applied to that database gave 22 nodes, 27 relationships and version `1.1.0`.
