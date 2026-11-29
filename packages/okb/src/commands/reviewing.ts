@@ -1,9 +1,9 @@
 /** Reviewing and sharing: review questions, decisions, diagrams, exports and reference pages (step 8). */
 import { type Command, opt } from "../command-table.ts";
-import { type DesignDecisionNode } from "@ontology-kit/reader";
+import { OkbError, query, type DesignDecisionNode } from "@ontology-kit/reader";
 import * as ops from "../ops.ts";
 import { buildReview } from "../review.ts";
-import { mermaid, renderDecisions, renderChangeSetWritten, renderDiagramWritten, renderExportWritten, renderReview, renderWrote } from "../render.ts";
+import { mermaid, renderDecisions, renderQueryResult, renderChangeSetWritten, renderDiagramWritten, renderExportWritten, renderReview, renderWrote } from "../render.ts";
 import { docs, exportOntology, reviewData } from "../workflows.ts";
 
 const { str, strs, bool } = opt;
@@ -133,6 +133,32 @@ export const reviewing: Command[] = [
             ctx.write(o.out, text);
             ctx.print(renderExportWritten(o.out, graph, fmt));
           } else ctx.printRaw(text);
+        },
+      },
+    ],
+  },
+  {
+    name: "query",
+    group: "Reviewing and sharing",
+    summary: "run one read-only query and print what it returns",
+    description: "Runs one query against the ontology and prints what it returns, the same every time, for a person or a script. The query is the one-key JSON object `okb cq answer` stores, so a query that works here can be stored with `okb cq answer` unchanged. It never changes the ontology. To look at one thing, use `okb show`.",
+    forms: [
+      {
+        description: "Runs the query. `{\"find\": {\"class\": ..., \"where\": {slot: value}}}` lists the instances of a class (and its subclasses) whose values match, `{\"traverse\": {\"from\": ..., \"slot\": ...}}` lists what a slot gives for one thing (or a list of things), and `{\"slots\": {\"of\": ...}}` lists a thing's slots. Quote the JSON so your shell passes it as one argument. With `--json` it prints `{kind, hits}`.",
+        examples: ["okb query '{\"find\":{\"class\":\"Drink\"}}'", "okb query '{\"slots\":{\"of\":\"Drink\"}}' --json"],
+        args: [
+          ["<json>", "JSON", "The query: an object with one key, `find`, `traverse` or `slots`."],
+        ],
+        usage: "Usage: okb query '<JSON>' [--json]",
+        min: 1,
+        max: 1,
+        cheat: { example: "okb query '{\"find\":{\"class\":\"Drink\"}}'", description: "Run a read-only query" },
+        run: (ctx) => {
+          let q: unknown;
+          try { q = JSON.parse(ctx.args[0]); } catch { throw new OkbError(`The query isn't valid JSON. Quote it as one argument. Example: okb query '{"find":{"class":"Wine","where":{"color":"red"}}}'`); }
+          const ont = ctx.load();
+          const result = query(ont, q);
+          ctx.emit(() => result, () => renderQueryResult(ont, result));
         },
       },
     ],

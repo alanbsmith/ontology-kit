@@ -812,6 +812,22 @@ $ okb export --format cypher --since 1.0.0 --out wine-1.1.0.cypher
 | `--no-rules` | flag | Leave out extracted rules. |
 | `--include-unverified` | flag | Include rules and quotes that haven't been verified. |
 
+<a id="cmd-query"></a>
+### okb query
+
+Runs one query against the ontology and prints what it returns, the same every time, for a person or a script. The query is the one-key JSON object `okb cq answer` stores, so a query that works here can be stored with `okb cq answer` unchanged. It never changes the ontology. To look at one thing, use `okb show`.
+
+```bash
+$ okb query '{"find":{"class":"Drink"}}'
+$ okb query '{"slots":{"of":"Drink"}}' --json
+```
+
+#### Arguments
+
+| Argument | Type | Description |
+| --- | --- | --- |
+| `<json>` | JSON | The query: an object with one key, `find`, `traverse` or `slots`. |
+
 <a id="cmd-docs"></a>
 ### okb docs
 

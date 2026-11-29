@@ -230,6 +230,16 @@ okb export --format cypher --out wine.cypher
 
 </div>
 
+<div class="cheat-card">
+
+Run a read-only query:
+
+```bash
+okb query '{"find":{"class":"Drink"}}'
+```
+
+</div>
+
 ## Working from documents
 
 <div class="cheat-card">

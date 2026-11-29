@@ -4,6 +4,7 @@ import { MetaKB, explainName, type Explainable, type MetaStep } from "./metakb.t
 import { edgeProps, nodeLabel, type CompetencyQuestionNode, type DesignDecisionNode, type Ontology, type OkbNode, type SlotNode, type SourceLocationNode, type SourceNode } from "@ontology-kit/reader";
 import { type Finding } from "./types.ts";
 import * as naming from "./naming.ts";
+import type { QueryResult } from "@ontology-kit/reader";
 import type { CheckReport } from "./check.ts";
 import type { MdDoc } from "./markdown.ts";
 import type { ReviewItem } from "./review.ts";
@@ -615,4 +616,14 @@ export function renderChangeSetWritten(out: string, s: { nodesAdded: number; nod
 export function renderExportWritten(out: string, g: { nodes: unknown[]; relationships: unknown[]; notes: string[] }, fmt: string, files?: string[]): string[] {
   const where = files ? `${out}/ (${files.join(", ")})` : out;
   return [`Wrote ${where}: ${g.nodes.length} nodes, ${g.relationships.length} relationships (${fmt}).`, ...g.notes.map((n) => c.dim("  " + n))];
+}
+
+/** `okb query` as text: one line per hit, the kind in a heading. */
+export function renderQueryResult(ont: Ontology, r: QueryResult): string[] {
+  if (!r.hits.length) return [c.dim(`No ${r.kind} results.`)];
+  const out: string[] = [];
+  if (r.kind === "find") for (const h of r.hits) out.push(h.name);
+  else if (r.kind === "slots") for (const h of r.hits) out.push(`${h.name} ${c.dim(`(${h.relationship ? "relationship" : "property"}${h.valueType ? `, ${h.valueType}` : ""})`)}`);
+  else for (const h of r.hits) out.push(`${h.name}${h.type ? " " + c.dim(`(${h.type})`) : ""} ${c.dim(`from ${ont.label(h.from)}${h.depth > 1 ? `, hop ${h.depth}` : ""}${h.inheritedFrom ? `, inherited from ${ont.label(h.inheritedFrom)}` : ""}`)}`);
+  return out;
 }

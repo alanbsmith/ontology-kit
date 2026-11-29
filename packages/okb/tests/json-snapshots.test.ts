@@ -45,6 +45,7 @@ const CASES: Case[] = [
   { key: "review", args: ["review", "--all"] },
   { key: "decision list", args: ["decision", "list"] },
   { key: "export", args: ["export"] },
+  { key: "query", args: ["query", '{"traverse":{"from":"Vertex cappuccino","slot":"contains"}}'] },
   { key: "docs", args: ["docs", "--out", "docs/kb"] },
   { key: "source outline", args: ["source", "outline", "house-guide"] },
   { key: "source refresh", args: ["source", "refresh", "--all", "--dry-run"] },
