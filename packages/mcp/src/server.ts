@@ -10,10 +10,12 @@ import { describeOntology, find, get, listRules, traverse, type Evidence } from 
 export interface ServerOptions {
   /** What tool results show of the evidence behind a rule. Default: the full quote. */
   evidence?: Evidence;
-  /** Also serve `read_source`, which returns the text of a cited source document by heading or line range. Default: off. */
-  readSource?: boolean;
-  /** The ontology folder, which `read_source` resolves each source's `localPath` against. Required with `readSource`; `loadForServing` returns it. */
-  root?: string;
+  /**
+   * Also serve `read_source`, which returns the text of a cited source document by heading or line range, and
+   * show each source's `localPath` in results. `root` is the ontology folder that each `localPath` is relative
+   * to: `loadForServing` returns it. Needs `evidence: "full"`. Default: off.
+   */
+  readSource?: { root: string };
   /**
    * Report which data this server loaded, as Eval Kit's snapshot resource: `eval-kit://snapshot`, served as
    * JSON `{"id", "version"}`. It's a resource, not a tool, so the model never sees it. Default: not served.
@@ -63,8 +65,9 @@ function evidenceWording(evidence: Evidence) {
  * Builds the server for an ontology. The ontology is served as given: to hold back rules that aren't
  * verified, load it with `loadForServing`.
  */
-export function createServer(ont: Ontology, { evidence = "full", readSource: withReadSource = false, root, snapshot }: ServerOptions = {}): McpServer {
-  if (withReadSource && !root) throw new OkbMcpError("read_source needs the ontology folder: pass `root`, which loadForServing returns.");
+export function createServer(ont: Ontology, { evidence = "full", readSource: readSourceOptions, snapshot }: ServerOptions = {}): McpServer {
+  const withReadSource = readSourceOptions !== undefined;
+  if (withReadSource && !readSourceOptions.root) throw new OkbMcpError("read_source needs the ontology folder: pass `readSource: { root }`, where root is what loadForServing returns.");
   if (withReadSource && evidence !== "full") {
     throw new OkbMcpError(
       `read_source returns the documents' own text, quotes included, so it can't be served with evidence "${evidence}". Use "full", or leave read_source off.`,
@@ -173,7 +176,7 @@ export function createServer(ont: Ontology, { evidence = "full", readSource: wit
           lines: z.string().optional().describe("Line range such as \"40-72\", or one line"),
         },
       },
-      async (args) => run(() => readSource(ont, root!, args)),
+      async (args) => run(() => readSource(ont, readSourceOptions!.root, args)),
     );
   }
 

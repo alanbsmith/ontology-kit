@@ -92,6 +92,6 @@ if (held.rules > 0) {
       `${held.links ? ` and ${held.links} link${held.links === 1 ? "" : "s"} they justify` : ""}. Use --include-unverified to serve them.`,
   );
 }
-await createServer(ontology, { evidence: quotes as Evidence, readSource: values["read-source"] ?? false, root, snapshot }).connect(
+await createServer(ontology, { evidence: quotes as Evidence, readSource: values["read-source"] ? { root } : undefined, snapshot }).connect(
   new StdioServerTransport(),
 );

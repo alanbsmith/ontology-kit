@@ -75,8 +75,7 @@ console.error(`holding back ${held.rules} rules and ${held.links} links`);
 
 const server = createServer(ontology, {
   evidence: "locator", // "full" (default), "locator" or "none"
-  readSource: false, // also serve read_source, which needs root
-  root, // the folder read_source reads documents from
+  // readSource: { root }, // also serve read_source, reading documents from the ontology folder (needs evidence "full")
   snapshot: { id: "lumen-demo", version: "2026-01-01" }, // served at SNAPSHOT_URI, never as a tool
 });
 await server.connect(new StdioServerTransport());

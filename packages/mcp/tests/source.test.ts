@@ -202,14 +202,14 @@ test("reads documents through a view with rules held back, using the root loadFo
 });
 
 test("createServer refuses read_source without the folder to read from", () => {
-  assert.throws(() => createServer(loadForServing(LUMEN).ontology, { readSource: true }), /needs the ontology folder/);
-  createServer(loadForServing(LUMEN).ontology, { readSource: true, root: LUMEN });
+  assert.throws(() => createServer(loadForServing(LUMEN).ontology, { readSource: { root: "" } }), /needs the ontology folder/);
+  createServer(loadForServing(LUMEN).ontology, { readSource: { root: LUMEN } });
 });
 
 test("read_source can't be served where quotes are held back", async () => {
   for (const mode of ["locator", "none"] as const) {
     assert.throws(
-      () => createServer(loadForServing(LUMEN).ontology, { evidence: mode, readSource: true, root: LUMEN }),
+      () => createServer(loadForServing(LUMEN).ontology, { evidence: mode, readSource: { root: LUMEN } }),
       (e) => e instanceof OkbMcpError && /read_source returns the documents' own text/.test(e.message) && e.message.includes(mode),
     );
     const { spawnSync } = await import("node:child_process");
@@ -217,7 +217,7 @@ test("read_source can't be served where quotes are held back", async () => {
     assert.equal(r.status, 2);
     assert.match(r.stderr, /--read-source can't be combined with --quotes (locator|none)/);
   }
-  createServer(loadForServing(LUMEN).ontology, { evidence: "full", readSource: true, root: LUMEN });
+  createServer(loadForServing(LUMEN).ontology, { evidence: "full", readSource: { root: LUMEN } });
 });
 
 test("the tool is served only with --read-source", async () => {
