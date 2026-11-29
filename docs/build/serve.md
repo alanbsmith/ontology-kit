@@ -158,3 +158,33 @@ It starts the server in the same process, turns each stored query into the tool 
 A stored query the tools can't ask, such as a `where` that needs several values for one property, shows as "can't be asked through the tools" with the reason. It counts as a failure, so the check never passes by skipping a question. To run the check on every pull request, see [Check a KB in CI](check-in-ci.md).
 
 See [Review and iterate](review.md) for more on questions and `okb query`.
+
+## Test an agent with an evaluation runner
+
+The checks above test the KB. To find out whether an _agent_ answers well from it, you give an evaluation runner three things: the questions, the KB, and a model. okb gives the runner the first two. Running the model and grading its answers is the runner's job.
+
+**1. Pin a release.** A runner should always query the same bytes, so cut a [release](../FORMAT.md#releases) first:
+
+```bash
+okb release 1.0.0
+```
+
+**2. Export the eval cases.** Each competency question that has a stored answer becomes one case:
+
+```bash
+okb export --format eval-cases --out eval-cases.json
+```
+
+A case holds the question, the names a correct answer holds (`expect`), the stored `query` that produces them, and `needs`: the classes, slots and instances the question needs, which are the facts a correct answer should retrieve. If the agent's answer is wrong, comparing its tool calls with `needs` shows whether it asked for the wrong things or the facts weren't in the KB. A question with no stored answer isn't a case. It's listed under `skipped`, so the runner doesn't score it.
+
+The file's `kb` object names the KB's `id` and the release `version` the cases came from. Export stops if the folder changed since that release, so the version is always true. Before your first release both are `null`.
+
+**3. Serve the release and say which one.** Pass the `kb` values from the file to the server:
+
+```bash
+npx @ontology-kit/mcp path/to/ontology-folder --snapshot-id espresso-drinks --snapshot-version 1.0.0
+```
+
+The server reports those two values at the `eval-kit://snapshot` resource. The runner compares them with the `kb` object in the cases file before it scores anything, so a run can't quietly use the wrong KB. To serve exactly the files that were released, and not later edits, point the server at `releases/<version>/` or at a checkout of the release's tag.
+
+The eval-cases format is young: its format string is `okb-eval-cases/1`, and it may change in any release before 1.0 (see [File format](../FORMAT.md#eval-cases)).

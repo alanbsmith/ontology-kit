@@ -123,6 +123,34 @@ These are not promised, and may change in any release: the text output of the MC
 
 `okb query` takes the same one-key object a stored question uses, so a query that works there works in a question. See [Review and iterate](build/review.md) for how to run one. A program that wants answers from a KB should call this layer, or `okb query`, rather than load the files into a database (see [Load a KB into a graph database](build/load-a-graph-database.md)).
 
+### Eval cases
+
+`okb export --format eval-cases` writes the questions that have a stored answer as cases for an evaluation runner (decision 0035). It is a young format: it may change in any release before 1.0, and the `format` string (`okb-eval-cases/1`) is how a reader tells versions apart.
+
+```json
+{
+  "format": "okb-eval-cases/1",
+  "kb": { "name": "Espresso drinks", "id": "espresso-drinks", "version": "1.0.0" },
+  "cases": [
+    {
+      "id": "cq.xxxxxx",
+      "number": 5,
+      "question": "Which drinks on the menu come with chocolate?",
+      "query": { "find": { "class": "Drink", "where": { "contains": "Chocolate syrup" } } },
+      "expect": ["Vertex mocha"],
+      "match": "exact",
+      "needs": [{ "id": "c.drink", "type": "Class", "name": "Drink" }]
+    }
+  ],
+  "skipped": [{ "id": "cq.yyyyyy", "number": 6, "question": "...", "reason": "no stored answer (okb cq answer)" }],
+  "notes": []
+}
+```
+
+- `kb.id` and `kb.version` are the release's id and version from `manifest.json` (see [Releases](#releases)), or `null` before the first release. Export fails if the folder changed since the release.
+- `query`, `expect` and `match` are the stored answer ([Expected answers](#expected-answers)). `needs` lists the nodes the question `NEEDS`: what a correct answer should retrieve.
+- A question with no stored answer is under `skipped`, not in `cases`.
+
 ## Edge types
 
 | Type                          | From → To                                      | Meaning                                                                                                     |
