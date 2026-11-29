@@ -86,7 +86,7 @@ Gaps in `read_source` and the evidence modes, found by running it against the MC
 
 1. **A symbolic link inside the folder escapes it.** The guard compares `path.resolve` strings, so `../outside.txt` is refused, but a source whose `localPath` is `link.md`, where `link.md` is a symbolic link to a file elsewhere, returned that file's text. A `realpath` check on both sides closes it. The path comes from the KB author, so the risk is a KB from someone else.
 2. **It can read the KB's own files.** A source with `localPath: "nodes.jsonl"` returned the raw nodes, and held-back rules live in `nodes.jsonl`. Refusing `okb.json`, `nodes.jsonl`, `edges.jsonl` and the `.okb*` files, or allowing only the documents `okb source add` registered, closes it.
-3. **It undoes `--quotes locator` and `--quotes none`.** The README says that in those modes the quote text doesn't reach the agent by any route, but `read_source` returns the whole document, quotes included. The README now says so. The stricter fix is to refuse `--read-source` together with `--quotes locator|none`, which changes the CLI.
+3. **It undoes `--quotes locator` and `--quotes none`.** The README says that in those modes the quote text doesn't reach the agent by any route, but `read_source` returns the whole document, quotes included. The README now says so (it says `read_source` is the exception). The stricter fix is to refuse `--read-source` together with `--quotes locator|none`, which changes the CLI.
 
 Options:
 
@@ -127,6 +127,7 @@ All of these run on the author's machine against their own folder, so they are n
 ### What phase 2 changed
 
 - Removed `MAX_DEPTH` from the reader's exports (no user, not released).
+- Said in the MCP README that `read_source` returns quote text whatever `--quotes` is set to.
 
 ### Recommendations for the owner, most important first
 

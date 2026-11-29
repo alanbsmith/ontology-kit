@@ -52,7 +52,7 @@ An okb rule cites a verbatim quote from a source document. `--quotes` decides wh
 | `locator` | Where it came from (document, heading, line, link) and not the text. |
 | `none`    | Neither. The rule's statement and any caveat about it stay.          |
 
-In `locator` and `none` the quote text doesn't reach the agent by any route. It isn't searchable, `get` on a source lists locations or nothing, and the tool descriptions don't promise evidence the mode withholds. Use them to test whether an agent does well with the structure alone.
+In `locator` and `none` the quote text doesn't reach the agent through the tools above. It isn't searchable, `get` on a source lists locations or nothing, and the tool descriptions don't promise evidence the mode withholds. Use them to test whether an agent does well with the structure alone. `read_source` is the exception: it returns the cited document's own text, quotes included, so don't turn it on (`--read-source`) when you use these modes to keep the text from the agent.
 
 ## Unverified rules
 
