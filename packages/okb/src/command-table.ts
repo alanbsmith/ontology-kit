@@ -136,6 +136,17 @@ export function leadingGlobals(argv: readonly string[]): { globals: Partial<Glob
   return { globals, rest };
 }
 
+/**
+ * Whether the words ask for the help text: none at all, or `--help` / `-h` before a `--`. After `--` every word is an
+ * operand (`okb show -- --help` looks up a thing called "--help"). An option's value can't be `--help` or `-h` here,
+ * because parseArgs refuses a value that starts with a dash, so the other places the token can sit still mean help.
+ */
+export function asksForHelp(words: readonly string[]): boolean {
+  if (words.length === 0) return true;
+  const end = words.indexOf("--");
+  return (end < 0 ? words : words.slice(0, end)).some((w) => w === "--help" || w === "-h");
+}
+
 export interface Resolved {
   cmd: Command;
   form: Form;
