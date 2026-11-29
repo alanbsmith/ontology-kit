@@ -175,7 +175,7 @@ function scan(file: string, cli: ReturnType<typeof cliSurface>, rules: Set<strin
     if (/(?:^|`)\s*pnpm docs\b(?!:)/.test(text)) problems.push({ file, line, kind: "pnpm-script", message: "'pnpm docs' is pnpm's own docs command, not our script; write 'pnpm run docs'." });
     // A package README is its npm page, so it says how a user installs the package.
     for (const m of /^packages\/[\w-]+\/README\.md$/.test(file) ? [] : text.matchAll(NPM_CONTRIBUTOR)) {
-      if (!/npm (i|install|add) (-g|--global)\b/.test(m[0]) && !/^npx (ontology-kit|@ontology-kit\/okb)\b/.test(m[0])) problems.push({ file, line, kind: "npm-command", message: `'${m[0]}': contributors use pnpm here (end-user installs may say 'npm i -g').` });
+      if (!/npm (i|install|add) (-g|--global)\b/.test(m[0]) && !/^npx(?:[\",]| (?:-y )?(?:ontology-kit|@ontology-kit\/(?:okb|mcp))\b)/.test(m[0])) problems.push({ file, line, kind: "npm-command", message: `'${m[0]}': contributors use pnpm here (end-user installs may say 'npm i -g').` });
     }
     for (const m of text.matchAll(RULE_ID)) {
       if (!rules.has(m[1])) problems.push({ file, line, kind: "rule", message: `No meta-KB rule '${m[1]}'.` });
