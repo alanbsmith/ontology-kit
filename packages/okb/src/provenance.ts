@@ -10,7 +10,7 @@ import { OkbError, nameOrText, type Ontology, MODALITIES, VERIFICATION_STATUSES 
 import { isOneOf } from "./types.ts";
 import { UNSUPPORTED_NOTE_TIP, overreachNoteTips, shellQuote, statedModality } from "./verifynote.ts";
 import * as naming from "./naming.ts";
-import type { Notes } from "./ops.ts";
+import { tip, type Notes } from "./ops.ts";
 import { assign } from "./ops/values.ts";
 import { findQuote, loadPages } from "./quotes.ts";
 import { blockRecords } from "./resync.ts";
@@ -55,7 +55,7 @@ export function addSource(ont: Ontology, file: string, o: { title?: string; url?
   node.id = o.id ?? ont.newId("Source", node.title);
   ont.addNode(Object.fromEntries(Object.entries(node).filter(([, v]) => v !== undefined)) as SourceNode);
   notes.unshift(`Registered source ${node.id}: ${node.title}`);
-  if (node.format === "markdown" && !o.repoUrl) notes.push("Tip: add --repo-url <GitHub URL of this file> so quotes get links to the exact lines.");
+  if (node.format === "markdown" && !o.repoUrl) notes.push(tip("Tip: add --repo-url <GitHub URL of this file> so quotes get links to the exact lines."));
   notes.push(`Next: okb source outline ${node.id}   (the list of quotable blocks to work through)`);
   return notes;
 }
@@ -212,7 +212,7 @@ export function addRule(ont: Ontology, o: AddRuleOpts): Notes {
     ont.addEdge(id, "CITES", loc.id);
   }
   for (const g of o.governs ?? []) ont.addEdge(id, "GOVERNS", ont.find(g, ["Class", "Slot", "Instance"]).id);
-  const notes = [`Added ${o.authored ? "authored " : ""}rule ${id} (${modality}): ${o.statement}`];
+  const notes: Notes = [`Added ${o.authored ? "authored " : ""}rule ${id} (${modality}): ${o.statement}`];
   if (o.values?.length) notes.push(...assign(ont, id, o.values));
   for (const r of refined) notes.push(...refine(ont, id, r.id, { adds: o.adds }));
   const quotes = o.cites.map((c) => ont.find(c, "SourceLocation").quote as string);
@@ -238,8 +238,8 @@ export function refine(ont: Ontology, ruleRef: string, broaderRef: string, o: { 
   const adds = o.adds ?? (ont.outEdges(rule.id, "REFINES").find((e) => e.to === broader.id)?.adds as string | undefined);
   ont.removeEdges((e) => e.type === "REFINES" && e.from === rule.id && e.to === broader.id);
   ont.addEdge(rule.id, "REFINES", broader.id, adds ? { adds } : {});
-  const notes = [`${rule.id} refines ${broader.id}${adds ? ` (adds: ${adds})` : ""}.`];
-  if (!adds) notes.push("Tip: say what it adds with --adds \"...\" so a verifier can check that detail appears in its quote.");
+  const notes: Notes = [`${rule.id} refines ${broader.id}${adds ? ` (adds: ${adds})` : ""}.`];
+  if (!adds) notes.push(tip("Tip: say what it adds with --adds \"...\" so a verifier can check that detail appears in its quote."));
   return notes;
 }
 

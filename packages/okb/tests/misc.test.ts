@@ -122,7 +122,9 @@ describe("question families", () => {
   it("suggests the same question about siblings, and more about the subject, after linking", () => {
     const ont = wine();
     const notes = ops.linkCQ(ont, "1", ["RedWine", "body"]);
-    const tip = notes[notes.length - 1];
+    const last = notes[notes.length - 1];
+    assert.ok(typeof last !== "string" && last.kind === "tip", "the family suggestion is a tip");
+    const tip = ops.noteText(last);
     assert.match(tip, /^Tip: cq\.[0-9a-hjkmnp-tv-z]{6} is one example of a family/);
     assert.match(tip, /same question about WhiteWine, RoseWine/);
     assert.match(tip, /more about RedWine \(sugar\)/, "body is already used by the question, so it isn't suggested");
@@ -132,7 +134,7 @@ describe("question families", () => {
   it("leaves out what another question already covers", () => {
     const ont = wine();
     ops.linkCQ(ont, "2", ["RoseWine", "sugar"]);
-    const tip = ops.linkCQ(ont, "1", ["RedWine"]).at(-1)!;
+    const tip = ops.noteText(ops.linkCQ(ont, "1", ["RedWine"]).at(-1)!);
     assert.match(tip, /same question about WhiteWine\b/);
     assert.doesNotMatch(tip, /RoseWine|sugar/);
   });

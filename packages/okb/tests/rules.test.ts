@@ -191,9 +191,9 @@ describe("okb cite", () => {
     const { ont, l1, l2 } = await setup();
     ops.addClass(ont, "Switch", { description: "A switch." });
     await prov.addQuote(ont, "src.button", Q2, { cites: ["Switch"] });
-    const [first] = prov.cite(ont, "Switch", l1);
+    const [first] = prov.cite(ont, "Switch", l1).map(ops.noteText);
     assert.match(first, /now cites/);
-    assert.match(prov.cite(ont, "Switch", l1)[0], /already cited/);
+    assert.match(ops.noteText(prov.cite(ont, "Switch", l1)[0]), /already cited/);
     assert.equal(ont.targets(ont.find("Switch", "Class").id, "CITES").length, 2, "one edge per quote");
     assert.throws(() => prov.cite(ont, "Switch", "loc.nope"), /nope/);
     assert.throws(() => prov.cite(ont, "src.button", l2), /No Class or Slot or Instance or Rule or DesignDecision/);

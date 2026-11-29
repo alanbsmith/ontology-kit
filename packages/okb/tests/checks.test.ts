@@ -190,7 +190,7 @@ describe("slots and facets", () => {
   it("attaching to a parent via ops removes redundant child attachments", () => {
     const o = wineOnt();
     slot(o, "body", { on: ["RedWine"], type: "String" });
-    const notes = ops.updateSlot(o, "body", { on: ["Wine"] });
+    const notes = ops.updateSlot(o, "body", { on: ["Wine"] }).map(ops.noteText);
     assert.ok(notes.some((n) => n.includes("Removed body from RedWine")));
     quiet(o, "slot-attach-most-general");
   });

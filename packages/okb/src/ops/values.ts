@@ -133,7 +133,7 @@ export function restrict(ont: Ontology, ref: string, slotRef: string, o: { value
   if (o.max !== undefined) ov.maxCardinality = o.max;
   if (o.range?.length) ov.range = o.range.map((r) => ont.find(r, "Class").id);
   ont.touch(cl);
-  const notes = [`${cl.name} now restricts ${slot.name}: ${JSON.stringify(ov)}.`];
+  const notes: Notes = [`${cl.name} now restricts ${slot.name}: ${JSON.stringify(ov)}.`];
   if (o.max === 0) notes.push(`Maximum 0 means ${cl.name} never has a ${slot.name} (Ontology 101 §3, Step 6).`);
   return notes;
 }

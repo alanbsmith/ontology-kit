@@ -1,5 +1,6 @@
 /** Human-readable output: findings, explanations, trees, node details, Mermaid diagrams. */
 import { ruleUrl } from "./site.ts";
+import type { Note } from "./ops.ts";
 import { MetaKB, explainName, type Explainable, type MetaStep } from "./metakb.ts";
 import { edgeProps, nodeLabel, type CompetencyQuestionNode, type DesignDecisionNode, type Ontology, type OkbNode, type SlotNode, type SourceLocationNode, type SourceNode } from "@ontology-kit/reader";
 import { type Finding } from "./types.ts";
@@ -390,11 +391,9 @@ export function formatCheck(report: CheckReport, name: string): string {
 
 // ---- Terminal output for the command records (src/commands/). Each returns lines; the runner prints them. ----
 
-/** A note that teaches rather than reports is shown dimmed. */
-const TIP = /^(Tip|Add a|Attach|Decide|Say which|List the)/;
-
-export function formatNotes(notes: readonly string[]): string[] {
-  return notes.map((n) => (TIP.test(n) ? c.dim("  " + n) : n));
+/** A tip teaches rather than reports, so it is shown dimmed and indented. */
+export function formatNotes(notes: readonly Note[]): string[] {
+  return notes.map((n) => (typeof n === "string" ? n : c.dim("  " + n.text)));
 }
 
 export function renderInit(name: string, root: string, folder: string, guide: string): string[] {

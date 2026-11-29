@@ -3,7 +3,7 @@ import * as naming from "../naming.ts";
 import { questionFamilies } from "../families.ts";
 import { OkbError, type Ontology, DISPOSITIONS, type Disposition, type ReusedOntologyNode } from "@ontology-kit/reader";
 import { isOneOf } from "../types.ts";
-import { splitList as list, type Notes } from "./common.ts";
+import { splitList as list, tip, type Notes, type Tip } from "./common.ts";
 import { addDecision } from "./admin.ts";
 import { compare, describeResult, evaluate, parseQuery, type MatchMode } from "../cqanswer.ts";
 
@@ -29,8 +29,8 @@ export function setScope(ont: Ontology, o: { name?: string; domain?: string; pur
 export function addCQ(ont: Ontology, text: string): Notes {
   const id = ont.newId("CompetencyQuestion");
   ont.addNode({ type: "CompetencyQuestion", id, text, status: "draft" });
-  const notes = [`Added ${id}.`];
-  if (!text.trim().endsWith("?")) notes.push("Tip: phrase competency questions as actual questions.");
+  const notes: Notes = [`Added ${id}.`];
+  if (!text.trim().endsWith("?")) notes.push(tip("Tip: phrase competency questions as actual questions."));
   return notes;
 }
 
@@ -76,7 +76,7 @@ export function linkCQ(ont: Ontology, cqRef: string, refs: string[], unlink = fa
  * question about similar things, and more about the same subject. One line, and
  * only after something is built, so nobody has to list every question up front.
  */
-export function familyTip(ont: Ontology, cqId: string): string {
+export function familyTip(ont: Ontology, cqId: string): Tip {
   // Two subjects at most keeps it to one readable line; okb review lists them all.
   const parts = questionFamilies(ont, cqId).slice(0, 2).map((f) => {
     const same = f.sameQuestionAbout.length ? `the same question about ${f.sameQuestionAbout.join(", ")}` : "";
@@ -84,7 +84,7 @@ export function familyTip(ont: Ontology, cqId: string): string {
     return [same, more].filter(Boolean).join(", or ");
   });
   const ideas = parts.length ? ` Would you also ask ${parts.join("; ")}?` : "";
-  return `Tip: ${cqId} is one example of a family of questions.${ideas} Add the ones you want (okb cq add "..."), note the rest as out of scope (okb scope --out-of-scope "..."), or keep it narrow.`;
+  return tip(`Tip: ${cqId} is one example of a family of questions.${ideas} Add the ones you want (okb cq add "..."), note the rest as out of scope (okb scope --out-of-scope "..."), or keep it narrow.`);
 }
 
 export function addTerms(ont: Ontology, terms: string[], note?: string): Notes {

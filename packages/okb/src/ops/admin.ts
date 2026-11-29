@@ -6,7 +6,7 @@ import { runChecks } from "../checks.ts";
 import { today } from "../clock.ts";
 import { MetaKB } from "../metakb.ts";
 import { FORMAT, MANIFEST, OkbError, Ontology, nameOrText, type Manifest, type NodeType } from "@ontology-kit/reader";
-import type { Notes } from "./common.ts";
+import { tip, type Notes } from "./common.ts";
 import { checkName } from "./naming.ts";
 
 /** Start an empty ontology folder: the manifest, the one Ontology node, no edges. Saved before it returns. */
@@ -40,14 +40,14 @@ export function addDecision(ont: Ontology, o: { title: string; decision: string;
     date: today(),
   });
   for (const a of o.about ?? []) ont.addEdge(id, "ABOUT", a === "ontology" ? "ontology" : ont.find(a).id);
-  const notes = [`Recorded design decision ${id}: ${o.title}.`];
+  const notes: Notes = [`Recorded design decision ${id}: ${o.title}.`];
   if (o.waives?.length) {
     const explained = runChecks(ont, { all: true, only: o.waives }).findings.filter((f) => f.explainedBy === id).length;
     notes.push(explained
       ? `It explains ${explained} current finding(s) from ${o.waives.join(", ")} (they'll show as 'explained' in okb validate).`
       : `Note: it doesn't match any current finding from ${o.waives.join(", ")}. Check the --about target (a decision about a class also covers its subclasses).`);
   }
-  if (!o.rationale) notes.push("Tip: add --why so future readers know the reason, not just the choice.");
+  if (!o.rationale) notes.push(tip("Tip: add --why so future readers know the reason, not just the choice."));
   return notes;
 }
 

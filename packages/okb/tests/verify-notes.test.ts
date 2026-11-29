@@ -7,8 +7,12 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { after, before, describe, it } from "node:test";
 import { Ontology, OkbError, type GraphEdge, type OkbNode } from "@ontology-kit/reader";
-import { verify } from "../src/provenance.ts";
+import { verify as verifyRule } from "../src/provenance.ts";
+import { noteText } from "../src/ops.ts";
 import { statedModality, suggestNote } from "../src/verifynote.ts";
+
+/** The notes as text, so the assertions below read the wording whatever the kind. */
+const verify = (...args: Parameters<typeof verifyRule>): string[] => verifyRule(...args).map(noteText);
 
 const CLI = join(dirname(dirname(fileURLToPath(import.meta.url))), "src", "cli.ts");
 
@@ -102,6 +106,8 @@ describe("verify notes and ref", () => {
   it("falls back to the generic tip, and prints no tip when a note is given", () => {
     const reworded = verify(fixture(), "rule.size", { status: "OVERREACH", corrected: "Buttons ought to avoid any particular color whatsoever unless branded." });
     assert.ok(reworded.some((n) => n.startsWith("Tip: add a note")));
+    const kinds = verifyRule(fixture(), "rule.size", { status: "OVERREACH", corrected: "Buttons ought to avoid any particular color whatsoever unless branded." }).filter((n) => typeof n !== "string");
+    assert.deepEqual(kinds.map((n) => n.kind), ["tip"], "the generic suggestion is a tip, the others are plain notes");
     const given = verify(fixture(), "rule.size", { status: "OVERREACH", corrected: "A Button SHOULD be 24px.", note: "narrowed MUST to SHOULD" });
     assert.ok(!given.some((n) => /note/i.test(n) && /Tip|Suggested/.test(n)));
   });
