@@ -27,3 +27,4 @@ Once you have something that runs, these pages cover the rest of the loop:
 - [Maintain a KB: the whole workflow](maintainers.md) is the map: who does what, which tool to use when, and the order a change takes to a release.
 - [Sign off on a KB](sign-off.md) is for subject-matter experts and reviewers who decide whether the rules are right.
 - [Export](export.md) writes it as JSON or openCypher for a graph database or an app.
+- [Graph playground](graph-playground.md) loads it into a Neo4j database on your own computer, to browse and query.
