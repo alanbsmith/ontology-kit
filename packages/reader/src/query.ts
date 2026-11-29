@@ -50,11 +50,11 @@ export type QueryResult =
   | { kind: "traverse"; hits: TraverseHit[] }
   | { kind: "slots"; hits: SlotHit[] };
 
-const SHAPES: Record<string, string[]> = {
-  find: ["class", "where"],
-  traverse: ["from", "slot", "direction", "depth"],
-  slots: ["of"],
-};
+const SHAPES: ReadonlyMap<string, string[]> = new Map([
+  ["find", ["class", "where"]],
+  ["traverse", ["from", "slot", "direction", "depth"]],
+  ["slots", ["of"]],
+]);
 /** The most hops a traversal takes. */
 export const MAX_DEPTH = 3;
 
@@ -65,12 +65,13 @@ const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompar
 /** Check a query's shape and return it typed, or throw an `OkbError` saying what is wrong. Names aren't looked up here. */
 export function checkQuery(q: unknown): Query {
   const keys = isObj(q) ? Object.keys(q) : [];
-  if (!isObj(q) || keys.length !== 1 || !SHAPES[keys[0]]) throw new OkbError(`A query is an object with one key: ${Object.keys(SHAPES).join(", ")}. Example: {"traverse":{"from":"Chateau Morgon","slot":"produces"}}`);
+  if (!isObj(q) || keys.length !== 1 || !SHAPES.has(keys[0])) throw new OkbError(`A query is an object with one key: ${[...SHAPES.keys()].join(", ")}. Example: {"traverse":{"from":"Chateau Morgon","slot":"produces"}}`);
   const kind = keys[0];
+  const allowed = SHAPES.get(kind)!;
   const body = q[kind];
-  if (!isObj(body)) throw new OkbError(`"${kind}" must be an object with ${SHAPES[kind].join(", ")}.`);
-  const unknown = Object.keys(body).filter((k) => !SHAPES[kind].includes(k));
-  if (unknown.length) throw new OkbError(`"${kind}" doesn't take ${unknown.map((k) => `"${k}"`).join(", ")}. It takes ${SHAPES[kind].join(", ")}.`);
+  if (!isObj(body)) throw new OkbError(`"${kind}" must be an object with ${allowed.join(", ")}.`);
+  const unknown = Object.keys(body).filter((k) => !allowed.includes(k));
+  if (unknown.length) throw new OkbError(`"${kind}" doesn't take ${unknown.map((k) => `"${k}"`).join(", ")}. It takes ${allowed.join(", ")}.`);
   const name = (k: string) => {
     if (body[k] === undefined) throw new OkbError(`"${kind}" needs "${k}".`);
     if (typeof body[k] !== "string" || !body[k]) throw new OkbError(`"${kind}.${k}" must be a name (text).`);

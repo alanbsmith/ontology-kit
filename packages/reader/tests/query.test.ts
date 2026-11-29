@@ -37,6 +37,11 @@ describe("the shapes okb cq answer stores (the cq tests' queries, one answer eac
     assert.throws(() => checkQuery({ find: { class: "Wine", color: "red" } }), /doesn't take "color"/);
     assert.throws(() => checkQuery({ traverse: { from: "Wine" } }), /needs "slot"/);
   });
+  it("treats keys that exist on Object.prototype as unknown, not as shapes", () => {
+    for (const json of ['{"toString":{}}', '{"constructor":{}}', '{"__proto__":{}}', '{"hasOwnProperty":{}}']) {
+      assert.throws(() => checkQuery(JSON.parse(json)), (e: unknown) => e instanceof OkbError && /one key: find, traverse, slots/.test(e.message), json);
+    }
+  });
 });
 
 describe("results are typed data", () => {
