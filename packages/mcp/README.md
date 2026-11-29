@@ -2,13 +2,15 @@
 
 An [MCP](https://modelcontextprotocol.io) server that gives an agent a knowledge base built with [okb](https://ontology-kit.dev). The agent can look up classes, instances and relationships, follow links, and read the rules a document states, each with the evidence behind it. It reads the KB's folder and changes nothing in it.
 
-It isn't published yet. Until it is, run it from a checkout of this repository.
+It needs Node 24 or newer. It ships with okb and at okb's version, and reads the okb file formats the reader package loads.
 
 ## Run it
 
 ```bash
-node packages/mcp/src/cli.ts packages/okb/examples/wine
+npx @ontology-kit/mcp path/to/ontology-folder
 ```
+
+From a checkout of this repository, run the sources: `node packages/mcp/src/cli.ts packages/okb/examples/wine`.
 
 The server speaks MCP over stdio, so you start it from an MCP client, for example in a client's settings:
 

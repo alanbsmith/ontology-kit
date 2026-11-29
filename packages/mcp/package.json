@@ -2,7 +2,6 @@
   "name": "@ontology-kit/mcp",
   "version": "0.2.0",
   "license": "MIT",
-  "private": true,
   "description": "An MCP server that serves an okb ontology to an agent as a queryable knowledge graph, with the rules and the source quotes behind them.",
   "homepage": "https://ontology-kit.dev",
   "repository": {
@@ -21,6 +20,9 @@
     "okb"
   ],
   "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
   "exports": {
     ".": {
       "development": "./src/index.ts",
@@ -45,7 +47,9 @@
     "start": "node src/cli.ts",
     "typecheck": "tsc",
     "test": "node --conditions=development --test --test-concurrency=1 \"tests/*.test.ts\"",
-    "build": "rm -rf dist && tsc -p tsconfig.build.json && node ../../scripts/rewrite-dts.ts"
+    "build": "pnpm --filter @ontology-kit/reader run build && rm -rf dist && tsc -p tsconfig.build.json && node ../../scripts/rewrite-dts.ts",
+    "prepack": "npm run build",
+    "prepublishOnly": "node ../../scripts/publish-guard.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
