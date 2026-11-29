@@ -65,6 +65,11 @@ function evidenceWording(evidence: Evidence) {
  */
 export function createServer(ont: Ontology, { evidence = "full", readSource: withReadSource = false, root, snapshot }: ServerOptions = {}): McpServer {
   if (withReadSource && !root) throw new OkbMcpError("read_source needs the ontology folder: pass `root`, which loadForServing returns.");
+  if (withReadSource && evidence !== "full") {
+    throw new OkbMcpError(
+      `read_source returns the documents' own text, quotes included, so it can't be served with evidence "${evidence}". Use "full", or leave read_source off.`,
+    );
+  }
   const name = String(ont.meta.name || "ontology");
   const words = evidenceWording(evidence);
   const server = new McpServer({ name: `okb-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`, version: VERSION });

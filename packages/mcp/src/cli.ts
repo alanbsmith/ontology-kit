@@ -25,6 +25,7 @@ Serves an okb ontology (the folder with okb.json, nodes.jsonl and edges.jsonl) o
   --read-source          also serve read_source: the text of a cited document, by heading or
                          line range, from the files the ontology's sources name. Off by default,
                          because it gives the agent the documents as well as the structure.
+                         Works only with --quotes full, since the documents contain the quotes.
 
   --snapshot-id <id> --snapshot-version <version>
                          report which data this is as the eval-kit://snapshot resource, JSON
@@ -64,6 +65,10 @@ if (!dir) fail(USAGE);
 const quotes = values.quotes ?? "full";
 if (!(EVIDENCE_MODES as readonly string[]).includes(quotes)) {
   fail(`--quotes must be one of ${EVIDENCE_MODES.join(", ")}, not "${quotes}".`);
+}
+
+if (values["read-source"] && quotes !== "full") {
+  fail(`--read-source can't be combined with --quotes ${quotes}: read_source returns the documents' own text, quotes included. Use --quotes full, or leave --read-source off.`);
 }
 
 const snapshotId = values["snapshot-id"];

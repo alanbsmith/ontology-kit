@@ -206,6 +206,20 @@ test("createServer refuses read_source without the folder to read from", () => {
   createServer(loadForServing(LUMEN).ontology, { readSource: true, root: LUMEN });
 });
 
+test("read_source can't be served where quotes are held back", async () => {
+  for (const mode of ["locator", "none"] as const) {
+    assert.throws(
+      () => createServer(loadForServing(LUMEN).ontology, { evidence: mode, readSource: true, root: LUMEN }),
+      (e) => e instanceof OkbMcpError && /read_source returns the documents' own text/.test(e.message) && e.message.includes(mode),
+    );
+    const { spawnSync } = await import("node:child_process");
+    const r = spawnSync(process.execPath, [path.join(import.meta.dirname, "..", "src", "cli.ts"), LUMEN, "--read-source", "--quotes", mode], { encoding: "utf8" });
+    assert.equal(r.status, 2);
+    assert.match(r.stderr, /--read-source can't be combined with --quotes (locator|none)/);
+  }
+  createServer(loadForServing(LUMEN).ontology, { evidence: "full", readSource: true, root: LUMEN });
+});
+
 test("the tool is served only with --read-source", async () => {
   const names = async (...flags: string[]) => {
     const client = new Client({ name: "test", version: "0" });

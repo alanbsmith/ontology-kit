@@ -24,7 +24,7 @@ The folder is the one that holds `okb.json`, `nodes.jsonl` and `edges.jsonl`. Th
 | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | `--quotes full\|locator\|none`                          | How much of each rule's evidence the agent sees (see below). Default `full`.                    |
 | `--include-unverified`                                  | Also serve rules that haven't been verified (see below).                                        |
-| `--read-source`                                         | Also serve `read_source`, which returns the text of a cited document.                           |
+| `--read-source`                                         | Also serve `read_source`, which returns the text of a cited document. Needs `--quotes full`.    |
 | `--snapshot-id <id>` and `--snapshot-version <version>` | Report which data this server serves, as a resource the agent never sees. Give both or neither. |
 
 ## Tools
@@ -52,7 +52,7 @@ An okb rule cites a verbatim quote from a source document. `--quotes` decides wh
 | `locator` | Where it came from (document, heading, line, link) and not the text. |
 | `none`    | Neither. The rule's statement and any caveat about it stay.          |
 
-In `locator` and `none` the quote text doesn't reach the agent through the tools above. It isn't searchable, `get` on a source lists locations or nothing, and the tool descriptions don't promise evidence the mode withholds. Use them to test whether an agent does well with the structure alone. `read_source` is the exception: it returns the cited document's own text, quotes included, so don't turn it on (`--read-source`) when you use these modes to keep the text from the agent.
+In `locator` and `none` the quote text doesn't reach the agent through the tools above. It isn't searchable, `get` on a source lists locations or nothing, and the tool descriptions don't promise evidence the mode withholds. Use them to test whether an agent does well with the structure alone. `read_source` is the exception: it returns the cited document's own text, quotes included, so the server refuses `--read-source` with `--quotes locator` or `none`.
 
 `read_source` only opens files inside the ontology folder. It follows a symbolic link only when the file it points to is also inside the folder. It refuses the folder's own files: `okb.json`, `nodes.jsonl`, `edges.jsonl`, the older `nodes.json` and `edges.json`, and anything whose name starts with `.okb` (the lock and save files).
 
