@@ -15,12 +15,22 @@ const slotOpts = (ctx: Ctx): ops.SlotOpts => {
   };
 };
 
-/** `okb relationship ...` is `okb slot ...` for a slot whose values are instances; `--from`/`--to` are `--on`/`--range`. */
-const relationshipRewrite = (rest: string[]): string[] => {
-  const words = rest.map((w, i) => (i === 0 ? w : w === "--from" ? "--on" : w === "--to" ? "--range" : w));
-  if (rest[0] === "add") words.push("--type", "Instance");
-  return [rest[0] === "property" ? "edgeprop" : "slot", ...words];
-};
+/** Every option `slot add`, `slot set` and their friendlier names (`property`, `relationship`) parse. */
+const slotOptions = { on: strs, off: strs, type: str, values: strs, range: strs, "add-range": strs, "remove-range": strs, card: str, min: str, max: str, default: str, desc: str, force: bool, "on-rules": bool, "off-rules": bool };
+
+/** `relationship` also takes `--from` and `--to`, which are the slot's `--on` and `--range`. */
+const relationshipOptions = { ...slotOptions, from: strs, to: strs };
+
+/** The values of two options that name the same thing, or undefined when neither was given. */
+const either = (a: string[] | undefined, b: string[] | undefined) => (a || b ? [...(a ?? []), ...(b ?? [])] : undefined);
+
+/** The slot options of a `relationship` form: `--from` is `--on`, `--to` is `--range`, and `add` always makes an Instance slot. */
+const relationshipSlotOpts = (ctx: Ctx, add: boolean): ops.SlotOpts => ({
+  ...slotOpts(ctx),
+  on: either(ctx.opts.on, ctx.opts.from),
+  range: either(ctx.opts.range, ctx.opts.to),
+  ...(add ? { type: "Instance" } : {}),
+});
 
 export const modeling: Command[] = [
   {
@@ -178,7 +188,7 @@ export const modeling: Command[] = [
     group: "Modeling",
     summary: "add a slot that holds a plain value",
     description: "A slot that holds a plain value, such as a number, text or one of a fixed list. It takes the same subcommands as `okb slot`.",
-    rewrite: (rest) => ["slot", ...rest],
+    usage: "Usage: okb property add|set|inverse ...  (okb help)",
     forms: [
       {
         sub: "add",
@@ -192,7 +202,32 @@ export const modeling: Command[] = [
           ["--card", "single or multiple", "Whether it holds one value or several."],
           ["--desc", "text", "A one-line description."],
         ],
+        options: slotOptions,
+        usage: "Usage: okb slot add <name> --on <Class> --type <Type> [--card single|multiple] ...",
+        min: 1,
         cheat: { example: "okb property add body --on Wine --type Enumerated --values light,full", description: "Add a plain-value slot" },
+        run: (ctx) => ctx.mutate((ont) => ops.addSlot(ont, ctx.args[0], slotOpts(ctx))),
+      },
+      {
+        sub: "set",
+        description: "Changes a property. It takes the flags `okb slot set` takes.",
+        examples: ["okb property set body --desc \"How heavy the wine feels\""],
+        args: [["<property>", "slot", "The property to change."]],
+        options: slotOptions,
+        usage: "Usage: okb slot set <slot> [--on C] [--type T] [--values a,b] [--range C] [--card single|multiple] ...",
+        min: 1,
+        run: (ctx) => ctx.mutate((ont) => ops.updateSlot(ont, ctx.args[0], slotOpts(ctx))),
+      },
+      {
+        sub: "inverse",
+        description: "Same as `okb slot inverse`: only relationships have inverses.",
+        examples: [],
+        args: [],
+        usage: "Usage: okb slot inverse <slotA> <slotB>",
+        min: 2,
+        max: 2,
+        hidden: true,
+        run: (ctx) => ctx.mutate((ont) => ops.inverse(ont, ctx.args[0], ctx.args[1])),
       },
     ],
   },
@@ -201,7 +236,7 @@ export const modeling: Command[] = [
     group: "Modeling",
     summary: "add a slot that links things",
     description: "A slot that links one thing to another, such as a wine to its winery. Okb stores it as edges, so `maker` becomes `:MAKER`.",
-    rewrite: relationshipRewrite,
+    usage: "Usage: okb relationship add|set|inverse|property ...  (okb help)",
     forms: [
       {
         sub: "add",
@@ -213,7 +248,21 @@ export const modeling: Command[] = [
           ["--to", "class", "The class it points to."],
           ["--card", "single or multiple", "Whether it holds one target or several."],
         ],
+        options: relationshipOptions,
+        usage: "Usage: okb slot add <name> --on <Class> --type <Type> [--card single|multiple] ...",
+        min: 1,
         cheat: { example: "okb relationship add maker --from Wine --to Winery", description: "Add a link between classes" },
+        run: (ctx) => ctx.mutate((ont) => ops.addSlot(ont, ctx.args[0], relationshipSlotOpts(ctx, true))),
+      },
+      {
+        sub: "set",
+        description: "Changes a relationship. It takes the flags `okb slot set` takes, and `--from` and `--to` name the classes.",
+        examples: ["okb relationship set maker --card single --min 1"],
+        args: [["<relationship>", "slot", "The relationship to change."]],
+        options: relationshipOptions,
+        usage: "Usage: okb slot set <slot> [--on C] [--type T] [--values a,b] [--range C] [--card single|multiple] ...",
+        min: 1,
+        run: (ctx) => ctx.mutate((ont) => ops.updateSlot(ont, ctx.args[0], relationshipSlotOpts(ctx, false))),
       },
       {
         sub: "inverse",
@@ -223,6 +272,10 @@ export const modeling: Command[] = [
           ["<slotA>", "slot", "The relationship that is stored."],
           ["<slotB>", "slot", "Its inverse."],
         ],
+        usage: "Usage: okb slot inverse <slotA> <slotB>",
+        min: 2,
+        max: 2,
+        run: (ctx) => ctx.mutate((ont) => ops.inverse(ont, ctx.args[0], ctx.args[1])),
       },
       {
         sub: "property",
@@ -237,6 +290,14 @@ export const modeling: Command[] = [
           ["--desc", "text", "A one-line description."],
           ["--remove", "flag", "Remove the property."],
         ],
+        options: { type: str, values: strs, required: bool, desc: str, remove: bool },
+        usage: "Usage: okb relationship property <relationship> <name> --type String|Integer|Float|Boolean|Enumerated [--values a,b] [--required] [--desc ...] [--remove]",
+        min: 2,
+        max: 2,
+        run: (ctx) => {
+          const o = ctx.opts;
+          ctx.mutate((ont) => ops.declareEdgeProperty(ont, ctx.args[0], ctx.args[1], { type: o.type, values: o.values, required: o.required, description: o.desc, remove: o.remove }));
+        },
       },
     ],
   },
@@ -263,7 +324,7 @@ export const modeling: Command[] = [
           ["--desc", "text", "A one-line description."],
           ["--force", "flag", "Add it even if the name breaks your convention."],
         ],
-        options: { on: strs, off: strs, type: str, values: strs, range: strs, "add-range": strs, "remove-range": strs, card: str, min: str, max: str, default: str, desc: str, force: bool, "on-rules": bool, "off-rules": bool },
+        options: slotOptions,
         usage: "Usage: okb slot add <name> --on <Class> --type <Type> [--card single|multiple] ...",
         min: 1,
         run: (ctx) => ctx.mutate((ont) => ops.addSlot(ont, ctx.args[0], slotOpts(ctx))),
@@ -280,7 +341,7 @@ export const modeling: Command[] = [
           ["--on-rules", "flag", "Let rules set this slot."],
           ["--off-rules", "flag", "Stop rules setting this slot."],
         ],
-        options: { on: strs, off: strs, type: str, values: strs, range: strs, "add-range": strs, "remove-range": strs, card: str, min: str, max: str, default: str, desc: str, force: bool, "on-rules": bool, "off-rules": bool },
+        options: slotOptions,
         usage: "Usage: okb slot set <slot> [--on C] [--type T] [--values a,b] [--range C] [--card single|multiple] ...",
         min: 1,
         cheat: { example: "okb slot set maker --card single --min 1", description: "Tighten a slot" },
@@ -407,29 +468,6 @@ export const modeling: Command[] = [
         usage: 'Usage: okb instance set "Name" slot=value ... [--of <Class>]',
         min: 1,
         run: (ctx) => ctx.mutate((ont) => setInstance(ont, ctx.args[0], { of: ctx.opts.of, desc: ctx.opts.desc, assignments: ctx.args.slice(1) })),
-      },
-    ],
-  },
-  {
-    name: "edgeprop",
-    group: "Modeling",
-    description: "Declares a property on a relationship. Reached through okb relationship property.",
-    hidden: true,
-    forms: [
-      {
-        sub: "property",
-        description: "",
-        examples: [],
-        args: [],
-        options: { type: str, values: strs, required: bool, desc: str, remove: bool },
-        usage: "Usage: okb relationship property <relationship> <name> --type String|Integer|Float|Boolean|Enumerated [--values a,b] [--required] [--desc ...] [--remove]",
-        min: 2,
-        max: 2,
-        hidden: true,
-        run: (ctx) => {
-        const o = ctx.opts;
-        ctx.mutate((ont) => ops.declareEdgeProperty(ont, ctx.args[0], ctx.args[1], { type: o.type, values: o.values, required: o.required, description: o.desc, remove: o.remove }));
-      },
       },
     ],
   },

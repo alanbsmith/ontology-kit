@@ -104,8 +104,6 @@ export interface Command {
   bare?: string;
   /** Overrides the "Usage: okb x add|set ..." message for an unknown subcommand. */
   usage?: string;
-  /** Rewrites the command line to another command's (everyday names for slot kinds). */
-  rewrite?: (rest: string[]) => string[];
   /** Left out of the help text and docs/CLI.md. */
   hidden?: boolean;
 }
@@ -159,23 +157,15 @@ const subWords = (cmd: Command) => runnable(cmd).filter((f) => f.sub && !f.hidde
 
 /** Find the command and form for the words after global options; throws a usage error if there is none. */
 export function resolve(commands: readonly Command[], argv: readonly string[]): Resolved {
-  let words = [...argv];
-  for (let hops = 0; hops < 3; hops++) {
-    const [name, ...rest] = words;
-    const cmd = commands.find((c) => c.name === name || c.aliases?.includes(name));
-    if (!cmd) throw new OkbError(`Unknown command '${name}'. Run okb help.`);
-    if (cmd.rewrite) {
-      words = cmd.rewrite(rest);
-      continue;
-    }
-    const forms = runnable(cmd);
-    const named = rest[0] === undefined ? undefined : forms.find((f) => f.sub === rest[0]);
-    if (named) return { cmd, form: named, rest: rest.slice(1) };
-    const bare = forms.find((f) => !f.sub) ?? forms.find((f) => f.sub === cmd.bare);
-    if (!bare) throw new OkbError(cmd.usage ?? `Usage: okb ${cmd.name} ${subWords(cmd).join("|")} ...  (okb help)`);
-    return { cmd, form: bare, rest };
-  }
-  throw new OkbError("Command rewrite loop.");
+  const [name, ...rest] = argv;
+  const cmd = commands.find((c) => c.name === name || c.aliases?.includes(name));
+  if (!cmd) throw new OkbError(`Unknown command '${name}'. Run okb help.`);
+  const forms = runnable(cmd);
+  const named = rest[0] === undefined ? undefined : forms.find((f) => f.sub === rest[0]);
+  if (named) return { cmd, form: named, rest: rest.slice(1) };
+  const bare = forms.find((f) => !f.sub) ?? forms.find((f) => f.sub === cmd.bare);
+  if (!bare) throw new OkbError(cmd.usage ?? `Usage: okb ${cmd.name} ${subWords(cmd).join("|")} ...  (okb help)`);
+  return { cmd, form: bare, rest };
 }
 
 const GLOBAL_OPTIONS: Record<string, { type: "string" | "boolean"; short?: string }> = { C: { type: "string", short: "C" }, json: bool };

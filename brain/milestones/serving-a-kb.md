@@ -36,3 +36,4 @@ The milestone's issues are merged, and 0.3.0 is released with:
 - 2026-11-28: alpha 0.3.0-alpha.23 published from `prerelease/alpha` (#129); #111, #97, #158 and #164 merged into `serving`; the owner accepted decisions 0032 and 0033. #94 stays in the milestone and goes last; #112 and #157 next.
 - 2026-11-28: spike #157 recommends one read-only query layer in the reader (`find`, `get`, `traverse`, `slots`, the shapes competency questions store), shared by the MCP server, `okb cq check` and a new query command ([0034](../decisions/0034-one-read-only-query-layer-in-the-reader.md), accepted); #94's scope grows by it.
 - 2026-11-28: accepted decision 0034 and filed #182 (reader query layer), #183 (`cq check` and `export` call it), #184 (the query command) and #185 (docs); #94 now depends on #182.
+- 2026-11-28: #190 made `property` and `relationship` real command records, with no argv rewrite left.

@@ -497,6 +497,21 @@ $ okb property add body --on Wine --type Enumerated --values light,medium,full -
 | `--card` | single or multiple | Whether it holds one value or several. |
 | `--desc` | text | A one-line description. |
 
+<a id="cmd-property-set"></a>
+#### okb property set
+
+Changes a property. It takes the flags `okb slot set` takes.
+
+```bash
+$ okb property set body --desc "How heavy the wine feels"
+```
+
+##### Arguments
+
+| Argument | Type | Description |
+| --- | --- | --- |
+| `<property>` | slot | The property to change. |
+
 <a id="cmd-relationship"></a>
 ### okb relationship
 
@@ -519,6 +534,21 @@ $ okb relationship add maker --from Wine --to Winery --card single
 | `--from` | class | The class the relationship starts at. |
 | `--to` | class | The class it points to. |
 | `--card` | single or multiple | Whether it holds one target or several. |
+
+<a id="cmd-relationship-set"></a>
+#### okb relationship set
+
+Changes a relationship. It takes the flags `okb slot set` takes, and `--from` and `--to` name the classes.
+
+```bash
+$ okb relationship set maker --card single --min 1
+```
+
+##### Arguments
+
+| Argument | Type | Description |
+| --- | --- | --- |
+| `<relationship>` | slot | The relationship to change. |
 
 <a id="cmd-relationship-inverse"></a>
 #### okb relationship inverse
