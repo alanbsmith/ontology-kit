@@ -2160,6 +2160,16 @@
     "to": "concept.lpg"
   },
   {
+    "from": "rule.struct-no-save-leftovers",
+    "type": "JUSTIFIED_BY",
+    "to": "rat.struct-no-save-leftovers"
+  },
+  {
+    "from": "rule.struct-no-save-leftovers",
+    "type": "GOVERNS",
+    "to": "concept.lpg"
+  },
+  {
     "from": "rule.prov-verified",
     "type": "JUSTIFIED_BY",
     "to": "rat.prov-verified"

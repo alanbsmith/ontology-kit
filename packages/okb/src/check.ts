@@ -47,7 +47,8 @@ export function compareVersions(a: string, b: string): number | null {
   return x && y ? compareSemver(x, y) : null;
 }
 
-const QUOTE_RULES = ["prov-quote-current"];
+const SAVE_LEFTOVERS_RULE = "struct-no-save-leftovers";
+const QUOTE_RULES =["prov-quote-current"];
 const VERIFY_RULES = ["prov-verified", "prov-cites-quote"];
 
 /** The checks, in the order they're reported. */
@@ -61,9 +62,13 @@ export const CHECK_STEPS: CheckStep[] = [
       const errors = mine.filter((f) => f.severity === "error");
       const warnings = mine.filter((f) => f.severity === "warning").length;
       const tail = warnings ? ` (${plural(warnings, "warning")} ${warnings === 1 ? "doesn't" : "don't"} block a merge; okb validate --all lists them)` : "";
+      // Leftovers of an interrupted save say the files may not belong together, which the other warnings don't, so show them here.
+      const torn = mine.filter((f) => f.rule === SAVE_LEFTOVERS_RULE);
       return errors.length
-        ? { status: "fail", summary: `${plural(errors.length, "error")}${tail}`, problems: errors.map((f) => `${f.rule}: ${f.message}`) }
-        : { status: "pass", summary: `no errors${tail}`, problems: [] };
+        ? { status: "fail", summary: `${plural(errors.length, "error")}${tail}`, problems: [...errors, ...torn].map((f) => `${f.rule}: ${f.message}`) }
+        : torn.length
+          ? { status: "warn", summary: `no errors, but a save was cut short${tail}`, problems: torn.map((f) => `${f.rule}: ${f.message}`) }
+          : { status: "pass", summary: `no errors${tail}`, problems: [] };
     },
   },
   {

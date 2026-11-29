@@ -1,7 +1,7 @@
 {
   "format": "okb-export/2",
   "ontology": "Espresso drinks",
-  "metaKbVersion": "2.7.0",
+  "metaKbVersion": "2.8.0",
   "nodes": [
     {
       "id": "i.chocolate-syrup-vss60w",

@@ -296,6 +296,8 @@ A save writes three files, so a crash between the renames could leave new nodes 
 
 After a merge, run `okb validate`. A merge can leave things that no single branch had: an edge whose node the other branch deleted, or two nodes with one id. Both are reported with the likely cause named (rule `struct-well-formed`), and the fix is to keep one node or remove the edge. If git stopped with a conflict, the file holds conflict markers; okb refuses to read it and says so. Keep the lines you want from both sides, delete the markers, and run `okb validate`.
 
+A save that was cut short can leave `okb.json.tmp`, `nodes.jsonl.tmp` or `edges.jsonl.tmp` behind. `okb validate` and `okb check` warn about them (rule `struct-no-save-leftovers`): some files may then be from an older save than the others, so restore the folder from git or a backup if they disagree, then delete the leftovers.
+
 ## Releases
 
 A team that wants other tools to pin a version of its knowledge base cuts releases with `okb release <version>`. It writes these files into the KB folder, and they are meant to be committed:

@@ -107,7 +107,12 @@ export function readGraph(root: string): { nodes: OkbNode[]; edges: GraphEdge[] 
     const a = join(root, jsonl);
     const b = join(root, legacy);
     if (existsSync(a) && existsSync(b)) {
-      throw new OkbError(`Both ${jsonl} and ${legacy} exist. ${jsonl} is the current layout; if ${legacy} is left over from a merge, check it has nothing you need, then delete it.`);
+      throw new OkbError(
+        `Both ${jsonl} and ${legacy} exist. ${jsonl} is the current layout, but don't just delete ${legacy}: an interrupted save or migration ` +
+        `(by an okb older than 0.3.0) can leave some files new and some old, and deleting the old file then keeps new nodes with old edges. ` +
+        `Restore the folder from git or a backup, or, if nodes.jsonl.tmp, edges.jsonl.tmp or okb.json.tmp are there, rename each over ` +
+        `the file it names (drop the .tmp) and then delete ${LEGACY_NODES} and ${LEGACY_EDGES}. If ${legacy} is only left over from a merge, check it has nothing you need, then delete it.`,
+      );
     }
     if (existsSync(a)) return parseLines<T>(readFileSync(a, "utf8"), jsonl);
     if (existsSync(b)) return readArray<T>(b, legacy);

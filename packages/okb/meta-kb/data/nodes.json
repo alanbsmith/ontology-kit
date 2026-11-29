@@ -2,7 +2,7 @@
   {
     "type": "MetaKB",
     "id": "metakb",
-    "version": "2.7.0",
+    "version": "2.8.0",
     "formatVersion": "okb-lpg/3",
     "description": "Rules, method and vocabulary for building ontologies, derived from Ontology 101 (Noy & McGuinness 2001) and Gruber (1993)."
   },
@@ -2526,6 +2526,24 @@
     "type": "Rationale",
     "id": "rat.struct-well-formed",
     "explanation": "Every other check assumes the graph is structurally sound."
+  },
+  {
+    "type": "Rule",
+    "id": "rule.struct-no-save-leftovers",
+    "key": "struct-no-save-leftovers",
+    "modality": "SHOULD",
+    "basis": "operational",
+    "check": "mechanical",
+    "severity": "warning",
+    "fromStep": 1,
+    "statement": "An ontology folder should hold no leftovers of an interrupted save: no okb.json.tmp, nodes.jsonl.tmp or edges.jsonl.tmp, and no .okb.saving.tmp marker.",
+    "plainLanguage": "A save that was killed halfway can leave new nodes next to old edges, and nothing else notices. Leftover temp files are the sign.",
+    "fix": "If a command is running, wait for it. If the marker is there, run any okb command that changes this folder: it finishes the save. If only `*.tmp` files are there, run `okb validate` to check the real files agree (a save killed halfway can leave new nodes beside old edges), restore the folder from git or a backup if they don't, then delete the leftovers."
+  },
+  {
+    "type": "Rationale",
+    "id": "rat.struct-no-save-leftovers",
+    "explanation": "A folder with leftovers can pass every other check while some of its files come from an older save. Older okb versions, and a save killed before it finished writing, leave temp files with no marker, so no load finishes them on its own."
   },
   {
     "type": "Rule",

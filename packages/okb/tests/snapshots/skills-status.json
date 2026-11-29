@@ -1,6 +1,6 @@
 {
   "dir": "<DIR>/skills",
-  "metaKbVersion": "2.7.0",
+  "metaKbVersion": "2.8.0",
   "skills": [
     {
       "name": "build-domain-kb-from-docs",

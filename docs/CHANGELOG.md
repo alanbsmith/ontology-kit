@@ -129,3 +129,7 @@ The v1 meta-KB (`build_meta_kb.py`) was rebuilt from scratch in v2. Main differe
 ### v2.7.0
 
 - **Competency questions can carry their expected answer.** `okb cq answer <n> --query '<JSON>' --expect A,B,C [--exact|--includes]` stores a declarative query (`find`, `traverse` or `slots`) and the names it should return on the question. `okb cq check` runs every stored query and reports pass, fail (with the missing and extra names) or no answer stored, and exits non-zero on a failure. `okb check` runs it as its own step. The new rule `scope-cq-expected-answer` (SHOULD, from step 8) asks each question for an answer. The wine and espresso examples answer their questions (espresso leaves the price question open on purpose), and `ontology-coach` mentions the commands.
+
+### v2.8.0
+
+- **A save cut short is reported.** The new rule `struct-no-save-leftovers` warns when a folder holds `okb.json.tmp`, `nodes.jsonl.tmp`, `edges.jsonl.tmp` or a `.okb.saving.tmp` marker, which an interrupted save (including one by an older okb) leaves behind. `okb validate` lists it, and `okb check` shows it on its validation line as a warning. The skills' version lines moved to match.

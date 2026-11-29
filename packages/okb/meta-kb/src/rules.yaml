@@ -696,6 +696,18 @@ rules:
     fix: "Fix the node/edge named in the finding (or undo the hand edit)."
     cites: []
 
+  - id: struct-no-save-leftovers
+    modality: SHOULD
+    basis: operational
+    check: mechanical
+    fromStep: 1
+    governs: [concept.lpg]
+    statement: "An ontology folder should hold no leftovers of an interrupted save: no okb.json.tmp, nodes.jsonl.tmp or edges.jsonl.tmp, and no .okb.saving.tmp marker."
+    plainLanguage: "A save that was killed halfway can leave new nodes next to old edges, and nothing else notices. Leftover temp files are the sign."
+    rationale: "A folder with leftovers can pass every other check while some of its files come from an older save. Older okb versions, and a save killed before it finished writing, leave temp files with no marker, so no load finishes them on its own."
+    fix: "If a command is running, wait for it. If the marker is there, run any okb command that changes this folder: it finishes the save. If only `*.tmp` files are there, run `okb validate` to check the real files agree (a save killed halfway can leave new nodes beside old edges), restore the folder from git or a backup if they don't, then delete the leftovers."
+    cites: []
+
   # ======================================================================= PROVENANCE (document extraction)
   - id: prov-verified
     modality: MUST

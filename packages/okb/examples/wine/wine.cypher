@@ -1,4 +1,4 @@
-// Wine and Food: exported by okb (meta-KB 2.7.0)
+// Wine and Food: exported by okb (meta-KB 2.8.0)
 // Every node carries the OkbNode label and okbId, and MERGE matches on them, so you can run this script again without clearing the database. Neptune has no constraints: drop the first statement there.
 // 2 class-level relationship value(s) point at classes (e.g. RedWine GOES_WELL_WITH RedMeat), not instances, so they're only exported with --with-schema.
 // Inverse relationships are stored once: produces = MAKER followed backwards.

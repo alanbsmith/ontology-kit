@@ -50,6 +50,14 @@ const raw = (nodes: GraphNode[], edges: GraphEdge[] = []) => {
 };
 
 describe("structure", () => {
+  it("struct-no-save-leftovers: a temp file or marker in the folder; quiet without one", () => {
+    const dir = mkdtempSync(join(tmpdir(), "okb-leftover-"));
+    writeFileSync(join(dir, "okb.json"), "{}");
+    const o = new Ontology(dir, { format: "okb-lpg/3", currentStep: 8 }, base().nodes, []);
+    quiet(o, "struct-no-save-leftovers");
+    writeFileSync(join(dir, "edges.jsonl.tmp"), "");
+    assert.match(fires(o, "struct-no-save-leftovers")[0].message, /edges\.jsonl\.tmp is left over/);
+  });
   it("struct-well-formed: unknown types, dangling edges, bad endpoints", () => {
     const o = raw([{ type: "Gizmo", id: "g" }, { type: "Class", id: "c.a", name: "A" }], [
       { from: "c.a", type: "IS_A", to: "c.missing" },
