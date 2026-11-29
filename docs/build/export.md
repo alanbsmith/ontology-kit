@@ -171,6 +171,8 @@ MERGE (r:OkbRelease {ontology: "Wine and Food"}) SET r.version = "1.0.0";
 
 The change set compares what the _export_ holds for each release, not the okb files, so a change to an inherited value or a rule's verification shows up in it too. It was checked against a real Neo4j 2026.07.1: a database loaded from 1.0.0 and then updated has the same nodes, labels, properties and relationships as one loaded from 1.1.0, and a run against the wrong version stops without changing anything. It was not run on Neptune or Memgraph.
 
+For a step-by-step walk from `okb release` to a loaded database, see [Load a KB into a graph database](load-a-graph-database.md).
+
 ## The export format
 
 The export format is `okb-export/2`. Version 1 had no rules, so every node in it was an instance.

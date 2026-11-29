@@ -2,7 +2,7 @@
 
 A graph playground is a graph database on your own computer, loaded with your KB. You can see how classes and instances connect and ask your own questions while you model. Nothing is hosted, and nothing leaves your machine. okb writes the files, and you run the database.
 
-This page loads the espresso KB into [Neo4j](https://neo4j.com/), a graph database. The files come from [`okb export`](export.md). To load a team's real database instead, see the loading guide. That's a different job, and the playground isn't for it.
+This page loads the espresso KB into [Neo4j](https://neo4j.com/), a graph database. The files come from [`okb export`](export.md). To load a team's real database instead, see [Load a KB into a graph database](load-a-graph-database.md). That's a different job, and the playground isn't for it.
 
 ## What you need
 
@@ -85,6 +85,6 @@ neo4j start
 ## What this doesn't do
 
 - **It doesn't sync.** The playground is a copy from the moment you exported. Load it again to see changes.
-- **It doesn't load a real database.** A team's shared or production database needs its own steps. See the loading guide.
+- **It doesn't load a real database.** A team's shared or production database needs its own steps. See [Load a KB into a graph database](load-a-graph-database.md).
 - **It leaves out schema classes by default.** Add `--with-schema` to the export to get the class graph too. See [Export](export.md).
 - **It needs the CSV format.** `okb export` also writes an openCypher script, which suits a database that is already running. See [Export](export.md).

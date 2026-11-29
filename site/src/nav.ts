@@ -69,6 +69,7 @@ export const PAGES: readonly Page[] = [
   { route: "/build/sign-off/", source: "docs/build/sign-off.md", label: "Sign off on a KB", summary: "How a subject-matter expert or reviewer decides whether a KB's rules are right: the problem cases to read first, the ontology-signoff skill, okb verify by hand, and what is not theirs to do." },
   { route: "/build/export/", source: "docs/build/export.md", label: "Export", summary: "How okb export writes your instances as JSON or as an openCypher script for a graph database such as Neo4j." },
   { route: "/build/graph-playground/", source: "docs/build/graph-playground.md", label: "Graph playground", summary: "How to load a KB into a Neo4j database on your own computer, with the files okb export writes, so you can browse and query its graph." },
+  { route: "/build/load-a-graph-database/", source: "docs/build/load-a-graph-database.md", label: "Load into a graph database", summary: "How to go from okb release to a loaded Neo4j or Neptune database with okb export, and how to apply a change set between two releases." },
   { route: "/reference/method/", source: "docs/METHOD.md", label: "Method", summary: "The eight-step method behind okb, from Ontology Development 101: its principles, and for each step the questions to ask and the checklist for being done." },
   { route: "/reference/glossary/", source: "docs/GLOSSARY.md", label: "Glossary", summary: "Plain-language definitions of every term okb uses, from abstract class to slot." },
   { route: "/reference/rules/", source: "docs/RULES.md", label: "Rules", summary: "Every rule okb validate and okb review check, with its strength, where it comes from and how to fix a finding." },
@@ -180,7 +181,7 @@ export function sidebar(nodes: readonly MetaNode[]): NavGroup[] {
   const groups: NavGroup[] = [
     { label: "Getting started", links: [link("/getting-started/"), link("/getting-started/installation/"), link("/getting-started/quickstart/"), link("/getting-started/tutorial/wine-ontology/", childrenOf("/getting-started/tutorial/wine-ontology/")), link("/getting-started/tutorial/espresso-ontology/", childrenOf("/getting-started/tutorial/espresso-ontology/"))] },
     { label: "Learn", links: [link(LEARN_OVERVIEW), ...LEARN_CHAPTERS.map(chapter), link(LEARN_CLOSING)] },
-    { label: "Build", links: [link("/build/"), link("/build/with-claude/"), link("/build/with-the-cli/"), link("/build/from-docs/"), link("/build/review/"), link("/build/check-in-ci/"), link("/build/maintaining/"), link("/build/maintainers/"), link("/build/sign-off/"), link("/build/export/"), link("/build/graph-playground/")] },
+    { label: "Build", links: [link("/build/"), link("/build/with-claude/"), link("/build/with-the-cli/"), link("/build/from-docs/"), link("/build/review/"), link("/build/check-in-ci/"), link("/build/maintaining/"), link("/build/maintainers/"), link("/build/sign-off/"), link("/build/export/"), link("/build/graph-playground/"), link("/build/load-a-graph-database/")] },
     {
       label: "Reference",
       links: [link("/reference/method/", steps), link("/reference/glossary/"), link("/reference/rules/"), link("/reference/decisions/", decisions), link("/reference/cli-cheat-sheet/"), link("/reference/cli-reference/"), link("/reference/format/"), link("/reference/skills/"), link("/reference/changelog/")],
