@@ -88,6 +88,30 @@ A competency question may store the answer the ontology should give (`okb cq ans
 - `expect` is the list of names the query must return. `match` is `exact` (the default: nothing else may come back) or `includes` (the names must be there, others are fine). Names are compared without regard to case.
 - `okb cq check` runs each query with the reader library. A name that no longer exists fails the question and says so.
 
+### The query layer (library API)
+
+The same shapes are the library's read-only query API, so a program gets the answer a stored question gets (decision 0034). Every function takes an `Ontology`, changes nothing and returns typed data, not text; an unknown name throws `OkbError`.
+
+| Export                                                 | What it does                                                                                                                                                             |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `query(ont, q)`                                        | Runs a query object (`checkQuery` validates its shape) and returns `{kind, hits}`. `resultNames(result)` is the sorted list of distinct names `expect` is compared with. |
+| `queryFind(ont, {class, where?})`                      | Instances of the class and its subclasses, as `{id, type, name}`, sorted by name.                                                                                        |
+| `queryTraverse(ont, {from, slot, direction?, depth?})` | What a slot gives: `{name, value, from, depth, id?, type?, edge?, inheritedFrom?}` per value.                                                                            |
+| `querySlots(ont, {of})`                                | The slots a class (own and inherited) or an instance has: `{id, name, valueType, relationship}`.                                                                         |
+| `queryGet(ont, ref)`                                   | A node by id, name or `class:Foo`, with the edges leaving and entering it: `{node, out, in}`, the data `okb show --json` prints.                                         |
+
+The meaning of each shape:
+
+- **Match rules.** A `where` value matches a stated value, a relationship target's name, or the value a class fixes, compared as trimmed, lower-cased text (`" RED "` matches `red`). It isn't punctuation-insensitive: `redwine` doesn't match `red wine`. Slot and class names are looked up like names on the command line. A list means all of its values.
+- **`"*"`** in `where` means "has any value" (stated, a relationship, or fixed by a class). A value that is literally `*` can't be matched; it's reserved.
+- **Inherited and fixed values.** A node's own values win. If it states none for the slot, the value a class fixes for it (the first class in its context that has one) is used, and `inheritedFrom` in a traverse hit names that class.
+- **Direction.** A relationship slot reads its own direction, so an inverse slot (`produces`) already reads the stored edges backwards. `direction: "in"` reads a slot the other way round (`maker` with `"in"` is what an inverse would give). It's an error on a property.
+- **Depth.** `depth` (1 to 3, default 1) follows the same slot again from each node it reaches, and never revisits a node or a starting point. Hits carry their `depth`. It's an error on a property.
+- **Several starting points.** `from` may be a list of names.
+- **Edge properties.** A relationship hit carries the link's `edge` properties (`when` in `{"when": "morning"}`), when it has any.
+
+What the layer leaves out, on purpose: free-text search and ranking, the `type` and `limit` options, the `allows` filter on a class's permitted values, the rule results and evidence of the MCP tools (`okb-mcp`), and punctuation-insensitive matching. Those stay in the MCP package or wait for a decision. A key the shapes don't list is refused, not ignored.
+
 ## Edge types
 
 | Type                          | From → To                                      | Meaning                                                                                                     |
@@ -164,6 +188,7 @@ Everything is exported from `packages/reader/src/index.ts`, and nothing else in 
 | `key`, `relType`, `slug`, `tokens`, `rawTokens`, `fold`, `stripAccents`                                        | The name helpers the format's identities are built from: `key` is the case- and delimiter-insensitive identity that `find` matches names by, `relType` turns a slot name into its edge type (`goesWellWith` becomes `GOES_WELL_WITH`), and `slug` builds the part of an id that comes from a name.                         |
 | `isRelationship`, `nodeLabel`, `nameOrText`, `literalValue`, `literalValues`, `edgeProps`, `findRoot`          | Small helpers.                                                                                                                                                                                                                                                                                                             |
 | `FORMAT`, `MANIFEST`, `VALUE_TYPES`, `DISPOSITIONS`, `CARDINALITIES`, `MODALITIES`, `VERIFICATION_STATUSES`    | The format name (`okb-lpg/3`), the manifest file name and the value lists the node tables use.                                                                                                                                                                                                                             |
+| `query`, `queryFind`, `queryTraverse`, `querySlots`, `queryGet`, `checkQuery`, `resultNames`, `MAX_DEPTH`      | The read-only query layer (see [The query layer](#the-query-layer-library-api)).                                                                                                                                                                                                                                           |
 | `OkbError`                                                                                                     | What loading and lookups throw for a problem a person can fix.                                                                                                                                                                                                                                                             |
 
 The edge lists come from `packages/okb/meta-kb/src/format.yaml`, the same registry `okb validate` reads, so they can't drift from it. A `provenance: true` flag on an edge type there puts it in `PROVENANCE_EDGE_TYPES`. Don't copy the lists into another tool; import them.

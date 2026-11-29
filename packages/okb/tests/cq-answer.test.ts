@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { after, before, describe, it } from "node:test";
-import { OkbError, Ontology } from "@ontology-kit/reader";
+import { OkbError, Ontology, query, resultNames } from "@ontology-kit/reader";
 import { checkQuestions, compare, evaluate, parseQuery } from "../src/cqanswer.ts";
 
 const PKG = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -48,6 +48,11 @@ describe("queries", () => {
     assert.deepEqual([exact.status, exact.missing, exact.extra], ["fail", ["c"], ["B"]]);
     assert.equal(compare(["A", "B"], { query: {}, expect: ["a"], match: "includes" }).status, "pass");
     assert.equal(compare(["A"], { query: {}, expect: ["a", "c"], match: "includes" }).status, "fail");
+  });
+  it("the reader's query layer gives the same answer as the evaluator for every stored question (#182)", () => {
+    for (const q of wine.ofType("CompetencyQuestion")) {
+      if (q.answer) assert.deepEqual(resultNames(query(wine, q.answer.query)), evaluate(wine, q.answer.query), q.text);
+    }
   });
   it("every wine question has an expected answer and passes", () => {
     const results = checkQuestions(wine);
