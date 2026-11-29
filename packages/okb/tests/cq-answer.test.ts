@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { after, before, describe, it } from "node:test";
 import { OkbError, Ontology, query, resultNames } from "@ontology-kit/reader";
-import { checkQuestions, compare, evaluate, parseQuery } from "../src/cqanswer.ts";
+import { checkQuestion, checkQuestions, compare, describeResult, evaluate, parseQuery } from "../src/cqanswer.ts";
 
 const PKG = dirname(dirname(fileURLToPath(import.meta.url)));
 const CLI = join(PKG, "src", "cli.ts");
@@ -49,10 +49,22 @@ describe("queries", () => {
     assert.equal(compare(["A", "B"], { query: {}, expect: ["a"], match: "includes" }).status, "pass");
     assert.equal(compare(["A"], { query: {}, expect: ["a", "c"], match: "includes" }).status, "fail");
   });
-  it("the reader's query layer gives the same answer as the evaluator for every stored question (#182)", () => {
-    for (const q of wine.ofType("CompetencyQuestion")) {
-      if (q.answer) assert.deepEqual(resultNames(query(wine, q.answer.query)), evaluate(wine, q.answer.query), q.text);
+  it("the reader's query layer returns the stored expected names for every wine question", () => {
+    const answered = wine.ofType("CompetencyQuestion").filter((q) => q.answer);
+    assert.equal(answered.length, 6);
+    for (const q of answered) {
+      const a = q.answer!;
+      const names = resultNames(query(wine, a.query));
+      assert.deepEqual(names, evaluate(wine, a.query), q.text);
+      assert.equal(compare(names, a).status, "pass", q.text);
     }
+  });
+  it("notes a stored where with * (now \"has any value\") on a check result", () => {
+    const q = wine.ofType("CompetencyQuestion")[0];
+    const stored = { ...q, answer: { query: { find: { class: "Wine", where: { color: "*" } } }, expect: ["Chateau Morgon Beaujolais", "Sterling Vineyards Merlot"] } };
+    const r = checkQuestion(wine, stored as typeof q);
+    assert.match(describeResult(r), /Note: "\*" in where means "has any value"/);
+    assert.equal(r.status, "pass");
   });
   it("every wine question has an expected answer and passes", () => {
     const results = checkQuestions(wine);
