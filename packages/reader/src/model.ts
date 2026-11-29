@@ -3,7 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { OkbError } from "./errors.ts";
-import { compareNatural, readGraph, writeGraph } from "./layout.ts";
+import { compareNatural, finishSave, readGraph, saveInterrupted, writeGraph } from "./layout.ts";
 import { acquireLock, isLocked, waitUnlocked } from "./lock.ts";
 import { FORMAT_VERSION } from "./registry.ts";
 import * as naming from "./naming.ts";
@@ -132,8 +132,30 @@ export class Ontology {
     // this was reading, the files may be a mix of old and new, so read again.
     for (let attempt = 0; ; attempt++) {
       waitUnlocked(root);
+      // A marker means a save started and may not have finished. Taking the lock waits out a save still running (it
+      // removes the marker before it lets go) and, if the saver is gone, finishes the save under the lock.
+      if (saveInterrupted(root)) {
+        Ontology.recover(root);
+        continue;
+      }
       const ont = Ontology.read(root);
+      if (saveInterrupted(root)) continue; // a save began while we read
       if (attempt >= 3 || !isLocked(root)) return ont;
+    }
+  }
+
+  private static recover(root: string): void {
+    let release: () => void;
+    try {
+      release = acquireLock(root);
+    } catch (e) {
+      if (e instanceof OkbError) throw e;
+      throw new OkbError(`The last save of ${root} was interrupted and okb can't finish it: ${(e as Error).message}. Run any okb command that changes this folder where you can write to it.`);
+    }
+    try {
+      finishSave(root);
+    } finally {
+      release();
     }
   }
 
@@ -147,6 +169,7 @@ export class Ontology {
     const release = acquireLock(root);
     let result: T;
     try {
+      finishSave(root); // the lock is ours, so a marker is a save that was interrupted
       result = fn(Ontology.read(root));
     } catch (e) {
       release();
