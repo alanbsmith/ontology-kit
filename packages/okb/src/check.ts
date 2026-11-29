@@ -48,7 +48,7 @@ export function compareVersions(a: string, b: string): number | null {
 }
 
 const SAVE_LEFTOVERS_RULE = "struct-no-save-leftovers";
-const QUOTE_RULES =["prov-quote-current"];
+const QUOTE_RULES = ["prov-quote-current"];
 const VERIFY_RULES = ["prov-verified", "prov-cites-quote"];
 
 /** The checks, in the order they're reported. */
