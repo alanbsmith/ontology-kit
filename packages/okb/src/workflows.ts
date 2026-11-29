@@ -5,7 +5,7 @@
  */
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { OkbError, Ontology, type OkbNode } from "@ontology-kit/reader";
+import { OkbError, Ontology, queryGet, type OkbNode } from "@ontology-kit/reader";
 import { duplicateQuotes, loadSourcePages, runChecks } from "./checks.ts";
 import { MetaKB, type Explainable } from "./metakb.ts";
 import { exportGraph, toCypher } from "./export.ts";
@@ -36,7 +36,7 @@ export function initOntology(folder: string, name: string): { ont: Ontology; gui
 
 /** `okb show`: the node and the edges on both sides of it. */
 export function showData(ont: Ontology, n: OkbNode) {
-  return { node: n, out: ont.edges.filter((e) => e.from === n.id), in: ont.edges.filter((e) => e.to === n.id) };
+  return queryGet(ont, n.id);
 }
 
 /** `okb validate`: run the checks and say whether the command should fail. */
