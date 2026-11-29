@@ -5,6 +5,7 @@
  */
 import type { Ontology } from "@ontology-kit/reader";
 import { loadSourcePages, runChecks, type CheckContext } from "./checks.ts";
+import { checkQuestions, describeResult } from "./cqanswer.ts";
 import { compareVersions as compareSemver } from "./release.ts";
 import type { Finding } from "./types.ts";
 
@@ -46,6 +47,7 @@ export function compareVersions(a: string, b: string): number | null {
   return x && y ? compareSemver(x, y) : null;
 }
 
+const SAVE_LEFTOVERS_RULE = "struct-no-save-leftovers";
 const QUOTE_RULES = ["prov-quote-current"];
 const VERIFY_RULES = ["prov-verified", "prov-cites-quote"];
 
@@ -60,9 +62,13 @@ export const CHECK_STEPS: CheckStep[] = [
       const errors = mine.filter((f) => f.severity === "error");
       const warnings = mine.filter((f) => f.severity === "warning").length;
       const tail = warnings ? ` (${plural(warnings, "warning")} ${warnings === 1 ? "doesn't" : "don't"} block a merge; okb validate --all lists them)` : "";
+      // Leftovers of an interrupted save say the files may not belong together, which the other warnings don't, so show them here.
+      const torn = mine.filter((f) => f.rule === SAVE_LEFTOVERS_RULE);
       return errors.length
-        ? { status: "fail", summary: `${plural(errors.length, "error")}${tail}`, problems: errors.map((f) => `${f.rule}: ${f.message}`) }
-        : { status: "pass", summary: `no errors${tail}`, problems: [] };
+        ? { status: "fail", summary: `${plural(errors.length, "error")}${tail}`, problems: [...errors, ...torn].map((f) => `${f.rule}: ${f.message}`) }
+        : torn.length
+          ? { status: "warn", summary: `no errors, but a save was cut short${tail}`, problems: torn.map((f) => `${f.rule}: ${f.message}`) }
+          : { status: "pass", summary: `no errors${tail}`, problems: [] };
     },
   },
   {
@@ -95,6 +101,19 @@ export const CHECK_STEPS: CheckStep[] = [
       return bad.length
         ? { status: "fail", summary: `${plural(bad.length, "problem")}: something unverified, not supported by its quote, or without a quote`, problems: bad.map((f) => f.message) }
         : { status: "pass", summary: "nothing is unverified, unsupported or waiting for approval", problems: [] };
+    },
+  },
+  {
+    id: "competency-questions",
+    title: "Competency questions are still answered (okb cq check)",
+    run({ ont }) {
+      const results = checkQuestions(ont);
+      const failed = results.filter((r) => r.status === "fail");
+      const none = results.filter((r) => r.status === "none").length;
+      const tail = none ? ` (${plural(none, "question")} with no answer stored)` : "";
+      return failed.length
+        ? { status: "fail", summary: `${plural(failed.length, "question")} no longer get the expected answer${tail}`, problems: failed.map(describeResult) }
+        : { status: "pass", summary: `${results.length - none} of ${plural(results.length, "question")} get the expected answer${tail}`, problems: [] };
     },
   },
   {

@@ -50,6 +50,14 @@ const raw = (nodes: GraphNode[], edges: GraphEdge[] = []) => {
 };
 
 describe("structure", () => {
+  it("struct-no-save-leftovers: a temp file or marker in the folder; quiet without one", () => {
+    const dir = mkdtempSync(join(tmpdir(), "okb-leftover-"));
+    writeFileSync(join(dir, "okb.json"), "{}");
+    const o = new Ontology(dir, { format: "okb-lpg/3", currentStep: 8 }, base().nodes, []);
+    quiet(o, "struct-no-save-leftovers");
+    writeFileSync(join(dir, "edges.jsonl.tmp"), "");
+    assert.match(fires(o, "struct-no-save-leftovers")[0].message, /edges\.jsonl\.tmp is left over/);
+  });
   it("struct-well-formed: unknown types, dangling edges, bad endpoints", () => {
     const o = raw([{ type: "Gizmo", id: "g" }, { type: "Class", id: "c.a", name: "A" }], [
       { from: "c.a", type: "IS_A", to: "c.missing" },
@@ -190,7 +198,7 @@ describe("slots and facets", () => {
   it("attaching to a parent via ops removes redundant child attachments", () => {
     const o = wineOnt();
     slot(o, "body", { on: ["RedWine"], type: "String" });
-    const notes = ops.updateSlot(o, "body", { on: ["Wine"] });
+    const notes = ops.updateSlot(o, "body", { on: ["Wine"] }).map(ops.noteText);
     assert.ok(notes.some((n) => n.includes("Removed body from RedWine")));
     quiet(o, "slot-attach-most-general");
   });
@@ -377,6 +385,15 @@ describe("scope, docs, terms, reuse", () => {
     ops.linkCQ(o, "1", ["Wine"]);
     const f = fires(o, "scope-no-unneeded");
     assert.match(f[0].message, /Winery/);
+  });
+  it("scope-cq-expected-answer", () => {
+    const o = base();
+    cls(o, "Wine");
+    const f = fires(o, "scope-cq-expected-answer");
+    assert.equal(f.length, 3);
+    assert.match(f[0].message, /no expected answer/);
+    ops.answerCQ(o, "1", { query: '{"slots":{"of":"Wine"}}', expect: ["x"], match: "includes" });
+    assert.equal(fires(o, "scope-cq-expected-answer").length, 2);
   });
   it("doc-descriptions", () => {
     fires(raw([{ type: "Class", id: "c.a", name: "A" }]), "doc-descriptions");

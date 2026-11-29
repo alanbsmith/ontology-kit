@@ -6,7 +6,7 @@ import { describe, it } from "node:test";
 import { CATEGORY_NAMES, SCOPES } from "../../../scripts/conventions.ts";
 import { releaseNotes } from "../../../scripts/release.ts";
 import { checkPr, normalizeCategory, parseBody, parseTitle } from "../../../scripts/pr.ts";
-import { categoryOf, insertEntry, renderPrs, type MergedPr } from "../../../scripts/changelog.ts";
+import { categoryOf, insertEntry, mergedPrs, renderPrs, type MergedPr } from "../../../scripts/changelog.ts";
 
 const REPO = dirname(dirname(dirname(dirname(fileURLToPath(import.meta.url)))));
 
@@ -145,5 +145,36 @@ describe("GitHub release notes", () => {
 
   it("works without a repository or a previous tag", () => {
     assert.equal(releaseNotes("#### CLI\n\n- x", { tag: "v0.1.0" }), "### CLI\n\n- x\n");
+  });
+});
+
+describe("mergedPrs", () => {
+  const pr = (number: number, head: string, base: string, merged = true) => ({
+    number,
+    title: `PR ${number}`,
+    body: null,
+    html_url: `https://example.com/${number}`,
+    merged_at: merged ? "2030-01-01T00:00:00Z" : null,
+    user: { login: "alan" },
+    head: { ref: head },
+    base: { ref: base },
+  });
+  const sources = (byCommit: Record<string, ReturnType<typeof pr>[]>) => ({ commits: () => Object.keys(byCommit), pullsOf: (sha: string) => byCommit[sha] });
+
+  it("lists each PR once and skips PRs that are not merged", () => {
+    const a = pr(1, "topic-a", "main");
+    const found = mergedPrs("v1", "HEAD", sources({ c1: [a], c2: [a], c3: [pr(2, "topic-b", "main", false)] }));
+    assert.deepEqual(found.map((p) => p.number), [1]);
+  });
+
+  it("drops the umbrella PR that merges an integration branch, keeping the PRs merged into it", () => {
+    const umbrella = pr(9, "prerelease/alpha", "main");
+    const found = mergedPrs("v1", "HEAD", sources({ c1: [pr(3, "topic-a", "prerelease/alpha"), umbrella], c2: [pr(4, "topic-b", "prerelease/alpha"), umbrella] }));
+    assert.deepEqual(found.map((p) => p.number), [3, 4]);
+  });
+
+  it("keeps an integration branch's PR when its commits have no PRs of their own", () => {
+    const found = mergedPrs("v1", "HEAD", sources({ c1: [pr(9, "serving", "main")], c2: [pr(9, "serving", "main")] }));
+    assert.deepEqual(found.map((p) => p.number), [9]);
   });
 });

@@ -1,7 +1,7 @@
 /** The class hierarchy: adding and changing classes, parents and disjointness. */
 import * as naming from "../naming.ts";
 import { OkbError, type Ontology, type ClassNode } from "@ontology-kit/reader";
-import { an, splitList as list, type Notes } from "./common.ts";
+import { an, splitList as list, tip, type Notes } from "./common.ts";
 import { checkName } from "./naming.ts";
 import { linkTermIfAny } from "./scope.ts";
 
@@ -33,7 +33,7 @@ export function addClass(ont: Ontology, name: string, o: { parents?: string[]; d
   }
   const asValue = ont.ofType("Slot").find((s) => (s.allowedValues ?? []).some((v: string) => naming.key(v) === naming.key(name)));
   if (asValue) notes.push(`Careful: '${name}' is also an allowed value of the slot ${asValue.name}. Model it as a class OR a value, not both (okb explain decision.class-or-value).`);
-  if (!o.description) notes.push(`Add a one-line description: okb class set "${name}" --desc "..."`);
+  if (!o.description) notes.push(tip(`Add a one-line description: okb class set "${name}" --desc "..."`));
   linkTermIfAny(ont, name, id, "class");
   return notes;
 }

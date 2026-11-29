@@ -1,9 +1,9 @@
 ---
 summary: The okb CLI moves to a hand-built command table on node:util parseArgs, one record per form; no CLI framework, and no command history or undo stack.
-status: proposed
+status: accepted
 decided-by: owner, on a recommendation
 date: 2026-11-26
-updated: 2026-11-26
+updated: 2026-11-28
 links: ["#8", "#175", "#176", "0001-plain-files-in-git.md"]
 ---
 

@@ -58,3 +58,17 @@ describe("usage in the help text", () => {
     assert.match(usage("diagram"), /^ {2}okb diagram \[--out\] /);
   });
 });
+
+describe("--help and -h", () => {
+  const dir = join(import.meta.dirname, "../examples/espresso");
+  it("show the help text before a --", () => {
+    assert.match(run(dir, "show", "--help").stdout, /^okb: build an ontology/);
+    assert.match(run(dir, "-h").stdout, /^okb: build an ontology/);
+  });
+  it("are operands after a --", () => {
+    const r = run(dir, "show", "--", "--help");
+    assert.equal(r.status, 2, r.stdout);
+    assert.match(r.stderr, /--help/);
+    assert.ok(!r.stdout.startsWith("okb: build an ontology"));
+  });
+});

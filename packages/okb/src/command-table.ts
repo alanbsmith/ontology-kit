@@ -47,7 +47,6 @@ export interface Ctx {
   mutateAsync(fn: (ont: Ontology) => Promise<Notes>): Promise<void>;
   /** Hold the folder's lock while `fn` runs; `fn` saves what it changed. */
   edit<T>(fn: (ont: Ontology) => T): T;
-  editAsync<T>(fn: (ont: Ontology) => Promise<T>): Promise<T>;
   /** The ontology folder as given by `-C` (default `.`). */
   readonly dir: string;
   /** Print `data` as JSON under --json, otherwise the lines the printer builds. Nothing prints for no lines. */
@@ -66,7 +65,14 @@ export interface Ctx {
   exit(code: number): void;
 }
 
-export interface Form {
+/** What a form says about its arguments: any of `min`, `max` or `require` needs the `usage` message that wrong arguments print. */
+type ArgumentRules =
+  | { usage: string; min?: number; max?: number; require?: string[] }
+  | { usage?: string; min?: undefined; max?: undefined; require?: undefined };
+
+export type Form = FormBase & ArgumentRules;
+
+interface FormBase {
   /** The subcommand word, if any: `add` for `okb cq add`. A form without one is the bare command. */
   sub?: string;
   description: string;
@@ -75,13 +81,7 @@ export interface Form {
   args: Arg[];
   /** The options this form parses (global `-C` and `--json` are always accepted). */
   options?: OptionSpecs;
-  /** The message when the arguments are wrong. Required wherever `min`, `max` or `require` is set. */
-  usage?: string;
-  /** Fewest and most positional arguments. */
-  min?: number;
-  max?: number;
-  /** Options that must be given. */
-  require?: string[];
+  // `usage`, `min`, `max` (fewest and most positional arguments) and `require` (options that must be given): see ArgumentRules.
   /** Left out of the help text and docs/CLI.md (an internal or deprecated form). */
   hidden?: boolean;
   /** One card on docs/CLI-CHEAT-SHEET.md. */
@@ -104,8 +104,6 @@ export interface Command {
   bare?: string;
   /** Overrides the "Usage: okb x add|set ..." message for an unknown subcommand. */
   usage?: string;
-  /** Rewrites the command line to another command's (everyday names for slot kinds). */
-  rewrite?: (rest: string[]) => string[];
   /** Left out of the help text and docs/CLI.md. */
   hidden?: boolean;
 }
@@ -136,6 +134,17 @@ export function leadingGlobals(argv: readonly string[]): { globals: Partial<Glob
   return { globals, rest };
 }
 
+/**
+ * Whether the words ask for the help text: none at all, or `--help` / `-h` before a `--`. After `--` every word is an
+ * operand (`okb show -- --help` looks up a thing called "--help"). An option's value can't be `--help` or `-h` here,
+ * because parseArgs refuses a value that starts with a dash, so the other places the token can sit still mean help.
+ */
+export function asksForHelp(words: readonly string[]): boolean {
+  if (words.length === 0) return true;
+  const end = words.indexOf("--");
+  return (end < 0 ? words : words.slice(0, end)).some((w) => w === "--help" || w === "-h");
+}
+
 export interface Resolved {
   cmd: Command;
   form: Form;
@@ -148,23 +157,15 @@ const subWords = (cmd: Command) => runnable(cmd).filter((f) => f.sub && !f.hidde
 
 /** Find the command and form for the words after global options; throws a usage error if there is none. */
 export function resolve(commands: readonly Command[], argv: readonly string[]): Resolved {
-  let words = [...argv];
-  for (let hops = 0; hops < 3; hops++) {
-    const [name, ...rest] = words;
-    const cmd = commands.find((c) => c.name === name || c.aliases?.includes(name));
-    if (!cmd) throw new OkbError(`Unknown command '${name}'. Run okb help.`);
-    if (cmd.rewrite) {
-      words = cmd.rewrite(rest);
-      continue;
-    }
-    const forms = runnable(cmd);
-    const named = rest[0] === undefined ? undefined : forms.find((f) => f.sub === rest[0]);
-    if (named) return { cmd, form: named, rest: rest.slice(1) };
-    const bare = forms.find((f) => !f.sub) ?? forms.find((f) => f.sub === cmd.bare);
-    if (!bare) throw new OkbError(cmd.usage ?? `Usage: okb ${cmd.name} ${subWords(cmd).join("|")} ...  (okb help)`);
-    return { cmd, form: bare, rest };
-  }
-  throw new OkbError("Command rewrite loop.");
+  const [name, ...rest] = argv;
+  const cmd = commands.find((c) => c.name === name || c.aliases?.includes(name));
+  if (!cmd) throw new OkbError(`Unknown command '${name}'. Run okb help.`);
+  const forms = runnable(cmd);
+  const named = rest[0] === undefined ? undefined : forms.find((f) => f.sub === rest[0]);
+  if (named) return { cmd, form: named, rest: rest.slice(1) };
+  const bare = forms.find((f) => !f.sub) ?? forms.find((f) => f.sub === cmd.bare);
+  if (!bare) throw new OkbError(cmd.usage ?? `Usage: okb ${cmd.name} ${subWords(cmd).join("|")} ...  (okb help)`);
+  return { cmd, form: bare, rest };
 }
 
 const GLOBAL_OPTIONS: Record<string, { type: "string" | "boolean"; short?: string }> = { C: { type: "string", short: "C" }, json: bool };
@@ -177,7 +178,7 @@ export function parseForm(form: Form, rest: readonly string[]): { opts: Record<s
     (form.min !== undefined && positionals.length < form.min) ||
     (form.max !== undefined && positionals.length > form.max) ||
     (form.require ?? []).some((k) => !opts[k]);
-  if (bad) throw new OkbError(form.usage!);
+  if (bad) throw new OkbError(form.usage ?? "");
   return { opts, args: positionals };
 }
 

@@ -5,7 +5,7 @@ updated: 2026-11-25
 
 # Now
 
-**Version:** 0.2.0, released 2026-11-24 (#148), with meta-KB 2.6.3 and the `okb-lpg/3` file format. The 0.2.0 package is also the first to ship `@ontology-kit/reader`, the renamed file-format package (#146).
+**Version:** 0.2.0, released 2026-11-24 (#148), with the meta-KB at 2.6.3 and the `okb-lpg/3` file format. The 0.2.0 package is also the first to ship `@ontology-kit/reader`, the renamed file-format package (#146).
 
 ## Focus
 

@@ -1,0 +1,42 @@
+{
+  "source": "house-guide",
+  "title": "Vertex Coffee house guide",
+  "frontmatter": null,
+  "problems": [],
+  "blocks": [
+    {
+      "index": 0,
+      "kind": "paragraph",
+      "headingPath": [
+        "Vertex Coffee house guide",
+        "Milk drinks"
+      ],
+      "lines": [
+        5,
+        5
+      ],
+      "quotable": true,
+      "text": "Every milk drink must contain milk or cream. A milk drink without milk is a different drink.",
+      "alreadyQuoted": [
+        "loc.vertex-coffee-house-guide-bdsph9"
+      ]
+    },
+    {
+      "index": 1,
+      "kind": "paragraph",
+      "headingPath": [
+        "Vertex Coffee house guide",
+        "Breve"
+      ],
+      "lines": [
+        9,
+        9
+      ],
+      "quotable": true,
+      "text": "A breve is a latte or cappuccino made with half-and-half. A breve must use half-and-half, never whole milk.",
+      "alreadyQuoted": [
+        "loc.vertex-coffee-house-guide-q2hn8f"
+      ]
+    }
+  ]
+}

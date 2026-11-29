@@ -10,7 +10,7 @@ An ontology is only good if it does its job. This step is where you find out, an
 
 ## What you'll make
 
-Five of the six [competency questions](../../../../../docs/GLOSSARY.md#concept-competency-question) linked to the classes and slots that answer them. You'll also have two [rules](../../../../../docs/GLOSSARY.md#concept-prescriptive-vs-descriptive) from a house guide, one that narrows the other, a clean `validate --all` with no errors, and one warning you decide about.
+Five of the six [competency questions](../../../../../docs/GLOSSARY.md#concept-competency-question) linked to the classes and slots that answer them, each with a stored answer that `okb cq check` runs. You'll also have two [rules](../../../../../docs/GLOSSARY.md#concept-prescriptive-vs-descriptive) from a house guide, one that narrows the other, a clean `validate --all` with no errors, and two warnings you decide about.
 
 ## Link the questions
 
@@ -48,6 +48,43 @@ Linked cq.s7b99r → contains (Slot).
 Linked cq.s7b99r → Chocolate (Class).
 Linked cq.s7b99r → Mocha (Class).
   Tip: cq.s7b99r is one example of a family of questions. Would you also ask more about Drink (origin, pourOrder); the same question about Coffee, Foam, Gelato, Water, or more about Chocolate (usedIn)? Add the ones you want (okb cq add "..."), note the rest as out of scope (okb scope --out-of-scope "..."), or keep it narrow.
+```
+
+## Store the answers
+
+Linking says which parts answer a question. To prove they do, store the names each question should return with [`okb cq answer`](../../../../../docs/CLI.md#cmd-cq-answer), then run them all with [`okb cq check`](../../../../../docs/CLI.md#cmd-cq-check). A query is one JSON object: `find` (the instances of a class that match some slot values), `traverse` (what a slot gives for one class or instance) or `slots` (the slots a class has). Question 6 has nothing to query yet, so skip it:
+
+```bash
+okb cq answer 1 --query '{"find":{"class":"PureEspresso"}}' --expect "House espresso"
+okb cq answer 2 --query '{"traverse":{"from":"Cortado","slot":"espressoToMilkRatio"}}' --expect 1
+okb cq answer 3 --query '{"traverse":{"from":"Vertex cappuccino","slot":"contains"}}' --expect "Double shot,Steamed whole milk,Milk foam"
+okb cq answer 4 --query '{"traverse":{"from":"Breve","slot":"variationOf"}}' --expect Cappuccino,Latte
+okb cq answer 5 --query '{"find":{"class":"Drink","where":{"contains":"Chocolate syrup"}}}' --expect "Vertex mocha"
+okb cq check
+```
+
+```text
+Stored the expected answer on cq.an5hqz.
+The ontology answers it today.
+
+Stored the expected answer on cq.ffbmq8.
+The ontology answers it today.
+
+Stored the expected answer on cq.tmq6hs.
+The ontology answers it today.
+
+Stored the expected answer on cq.pv8gg4.
+The ontology answers it today.
+
+Stored the expected answer on cq.s7b99r.
+The ontology answers it today.
+
+1. Which drinks have no milk?: pass (House espresso)
+2. What's the difference between a cortado and a latte?: pass (1)
+3. What goes into a cappuccino?: pass (Double shot, Milk foam, Steamed whole milk)
+4. Which drinks are a variation of another drink?: pass (Cappuccino, Latte)
+5. Which drinks on the menu come with chocolate?: pass (Vertex mocha)
+6. How much does each drink cost?: no answer stored (okb cq answer 6 --query '...' --expect ...)
 ```
 
 ## Add rules
@@ -137,11 +174,13 @@ okb review
 ```
 
 ```text
-✗ 0 error(s)   ! 1 warning(s)   i 6 hint(s)   · all checks
+✗ 0 error(s)   ! 2 warning(s)   i 6 hint(s)   · all checks
 
 WARNINGS: fix, or record a design decision explaining why not
   ! Competency question cq.4mz6a9 ("How much does each drink cost?") isn't linked to anything that answers it. [scope-cq-coverage]
       Fix: `okb cq link <cq> <Class|slot>...`, or add what's missing.
+  ! Competency question cq.4mz6a9 ("How much does each drink cost?") has no expected answer, so nothing checks that the ontology still answers it. [scope-cq-expected-answer]
+      Fix: `okb cq answer <n> --query '<JSON>' --expect A,B,C`.
 
 HINTS: worth a look
   i 'Cappuccino' has only one direct subclass ('Breve'). Is a sibling missing, or is the subclass really the same as its parent? [hier-single-child]
@@ -262,13 +301,13 @@ Record answers that needed thought (or that someone might question later): okb d
 ## Read the output
 
 - **No errors.** An error means something is wrong. [How do I read and fix a finding?](../../../../../docs/learn/rules-and-findings.md) covers errors, warnings and hints. okb found none.
-- **One warning, left on purpose.** Question 6 asks "How much does each drink cost?", but nothing in the model answers it. Either add a `price` slot, or take the question out. In a real project, you'd decide now. Here it shows what a finding looks like.
+- **Two warnings, left on purpose, both about question 6.** It asks "How much does each drink cost?", but nothing in the model answers it. It has no linked parts and no stored answer. Either add a `price` slot and answer it, or take the question out. In a real project, you'd decide now. Here it shows what a finding looks like.
 - **Hints.** Breve is the only child of Latte and of Cappuccino, so okb asks if a sibling is missing. Nothing needs the five pure espresso drinks. Those are prompts to think, not faults.
 - **The review list.** `okb review` asks questions no program can answer, like "Is every cortado, by definition, a milk drink?"
 
 ## Check your work
 
-Run `okb status`. Steps 1 to 7 have a tick. Step 8 doesn't yet, because the price warning is still open and two items need a person to judge them:
+Run `okb status`. Steps 1 to 7 have a tick. Step 8 doesn't yet, because the price warnings are still open and two items need a person to judge them:
 
 ```bash
 okb status
@@ -291,7 +330,7 @@ Espresso drinks  · 31 classes · 9 slots · 16 instances · 6 questions
      ○ Every remaining issue is fixed or explained in a design decision
      ? Someone who knows the domain has looked at it
 
-Validator (steps 1–8): ✗ 0  ! 1  i 6   okb validate for details
+Validator (steps 1–8): ✗ 0  ! 2  i 6   okb validate for details
 
 See the guide for this step: okb step
 ```

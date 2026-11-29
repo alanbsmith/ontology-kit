@@ -1,0 +1,30 @@
+{
+  "id": "ontology",
+  "type": "Ontology",
+  "conventions": {
+    "classCase": "PascalCase",
+    "classNumber": "singular",
+    "instanceCase": null,
+    "slotAffix": "none",
+    "slotCase": "camelCase",
+    "source": "chosen"
+  },
+  "createdAt": "2026-09-23T00:00:00Z",
+  "domain": "Espresso-based coffee drinks and what goes in them",
+  "kind": "application",
+  "maintainers": [
+    "head barista"
+  ],
+  "name": "Espresso drinks",
+  "outOfScope": [
+    "brewing equipment",
+    "coffee beans and roasting"
+  ],
+  "purpose": "Help baristas and customers compare drinks on a café menu",
+  "reuseReviewed": true,
+  "updatedAt": "2026-09-23T00:00:00Z",
+  "users": [
+    "baristas",
+    "customers"
+  ]
+}

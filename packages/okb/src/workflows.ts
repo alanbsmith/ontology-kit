@@ -3,11 +3,14 @@
  * the data an output shows (`--json`), and the steps that load, compute and write more than one thing.
  * Nothing here prints; `render.ts` does.
  */
-import { resolve } from "node:path";
-import { OkbError, Ontology, type OkbNode } from "@ontology-kit/reader";
+import { existsSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { OkbError, Ontology, queryGet, type OkbNode } from "@ontology-kit/reader";
 import { duplicateQuotes, loadSourcePages, runChecks } from "./checks.ts";
 import { MetaKB, type Explainable } from "./metakb.ts";
 import { exportGraph, toCypher } from "./export.ts";
+import { changeSetCypher } from "./export-changes.ts";
+import { CSV_FORMATS, toNeo4jCsv, toNeptuneCsv, type CsvFiles, type CsvFormat } from "./export-csv.ts";
 import { diffOntologies } from "./diff.ts";
 import { installSkills, skillsStatus } from "./skills.ts";
 import * as ops from "./ops.ts";
@@ -18,7 +21,7 @@ import { changedPageSet, changesPage, contextPage } from "./reviewdocs.ts";
 import { loadSide } from "./ontology-ref.ts";
 import { resync, type ResyncReport } from "./resync.ts";
 import { runCheck } from "./check.ts";
-import { cutRelease, verifyRelease } from "./release.ts";
+import { RELEASES_DIR, cutRelease, isVersion, verifyRelease } from "./release.ts";
 import { PACKAGE_VERSION } from "./version.ts";
 import { stepGuide } from "./render.ts";
 import type { ReviewItem } from "./review.ts";
@@ -33,7 +36,7 @@ export function initOntology(folder: string, name: string): { ont: Ontology; gui
 
 /** `okb show`: the node and the edges on both sides of it. */
 export function showData(ont: Ontology, n: OkbNode) {
-  return { node: n, out: ont.edges.filter((e) => e.from === n.id), in: ont.edges.filter((e) => e.to === n.id) };
+  return queryGet(ont, n.id);
 }
 
 /** `okb validate`: run the checks and say whether the command should fail. */
@@ -200,12 +203,49 @@ export function releaseVerify(dir: string) {
   return verifyRelease(resolve(dir));
 }
 
-/** `okb export`: the graph, as text. The format follows --out's extension when --format is left out. */
-export function exportOntology(ont: Ontology, o: { format?: string; out?: string; schema?: boolean; noInherited?: boolean; noRules?: boolean; includeUnverified?: boolean }) {
+/** `okb export`: the graph, as text, or for the CSV formats a set of files for `--out` (a folder). The format follows --out's extension when --format is left out. */
+export function exportOntology(ont: Ontology, o: { format?: string; out?: string; schema?: boolean; noInherited?: boolean; noRules?: boolean; includeUnverified?: boolean; style?: string; since?: string }) {
   const fmt = o.format ?? (o.out?.endsWith(".cypher") || o.out?.endsWith(".cql") ? "cypher" : "json");
-  if (!["json", "cypher"].includes(fmt)) throw new OkbError("--format must be json or cypher.");
-  const graph = exportGraph(ont, { inherited: !o.noInherited, schema: o.schema, rules: !o.noRules, unverified: o.includeUnverified });
-  return { fmt, graph, text: fmt === "cypher" ? toCypher(graph) : JSON.stringify(graph, null, 2) + "\n" };
+  const csv = CSV_FORMATS.includes(fmt as CsvFormat);
+  if (!["json", "cypher"].includes(fmt) && !csv) throw new OkbError("--format must be json, cypher, neo4j-csv or neptune-csv.");
+  if (o.style !== undefined && !["batched", "simple"].includes(o.style)) throw new OkbError("--style must be batched or simple.");
+  if (o.style !== undefined && fmt !== "cypher") throw new OkbError("--style only applies to --format cypher.");
+  if (o.since !== undefined && (fmt !== "cypher" || o.style === "simple")) throw new OkbError("--since writes a change set, which only exists as --format cypher in the default batched style.");
+  if (csv && !o.out) throw new OkbError(`--format ${fmt} writes several files, so give a folder with --out.`);
+  const opts = { inherited: !o.noInherited, schema: o.schema, rules: !o.noRules, unverified: o.includeUnverified };
+  const graph = exportGraph(ont, opts);
+  if (o.since !== undefined) {
+    const cs = exportChangeSet(ont, o.since, opts, graph);
+    return { fmt, graph, text: cs.text, files: undefined, loadCommand: undefined, changes: cs.summary };
+  }
+  if (csv) {
+    const neo4j = fmt === "neo4j-csv" ? toNeo4jCsv(graph) : undefined;
+    const { files, notes } = neo4j ? { files: neo4j.files, notes: [] as string[] } : toNeptuneCsv(graph);
+    return { fmt, graph: { ...graph, notes: [...graph.notes, ...notes] }, text: "", files: files as CsvFiles, loadCommand: neo4j?.command, changes: undefined };
+  }
+  const release = ont.manifest.version ? { ontology: ont.meta.name, version: ont.manifest.version } : undefined;
+  return { fmt, graph, text: fmt === "cypher" ? toCypher(graph, { style: o.style as "batched" | "simple" | undefined, release }) : JSON.stringify(graph, null, 2) + "\n", files: undefined, loadCommand: undefined, changes: undefined };
+}
+
+/**
+ * `okb export --since`: the change set from release `since` (a release in `releases/`, a folder, or a git ref) to this
+ * folder, which must be exactly its latest release so the script's end version is true.
+ */
+function exportChangeSet(ont: Ontology, since: string, opts: NonNullable<Parameters<typeof exportGraph>[1]>, graph: ReturnType<typeof exportGraph>) {
+  const to = ont.manifest.version;
+  if (!to) throw new OkbError("This knowledge base has no release version yet, so a change set has no end version. Cut a release first: okb release <version>.");
+  if (existsSync(join(ont.root, "manifest.json"))) {
+    const v = verifyRelease(ont.root);
+    if (!v.ok) throw new OkbError(`The folder has changed since release ${to} (${v.problems[0]}), so a change set to ${to} would be wrong. Cut a release first (okb release <version>), then export the change set.`);
+  }
+  const snapshot = isVersion(since) && existsSync(join(ont.root, RELEASES_DIR, since, "okb.json")) ? join(ont.root, RELEASES_DIR, since) : undefined;
+  const old = snapshot ? { ont: Ontology.load(snapshot), name: since } : loadSide(since, ont.root);
+  const from = old.ont.manifest.version;
+  if (!from) throw new OkbError(`'${since}' has no release version, so a change set from it can't check the database it runs against. Pass a release (a folder in releases/, or a git ref of a commit made by okb release).`);
+  if (from === to) throw new OkbError(`'${since}' is release ${from}, the same as the current version. Pass an earlier release.`);
+  const oldGraph = exportGraph(old.ont, opts);
+  const flags = [opts.schema ? "--with-schema" : "", opts.inherited ? "" : "--no-inherited", opts.rules ? "" : "--no-rules", opts.unverified ? "--include-unverified" : ""].filter(Boolean).join(" ");
+  return changeSetCypher(oldGraph, graph, { from: { ontology: old.ont.meta.name, version: from }, to: { ontology: ont.meta.name, version: to }, flags: flags || undefined });
 }
 
 /** `okb instance set`: move to other classes, assign values, change the description, in that order. */

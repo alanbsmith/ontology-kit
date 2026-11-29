@@ -1,7 +1,7 @@
 /** Instances and the classes they belong to. */
 import * as naming from "../naming.ts";
 import { OkbError, type Ontology, literalValues } from "@ontology-kit/reader";
-import { an, type Notes } from "./common.ts";
+import { an, tip, type Notes } from "./common.ts";
 import { assign } from "./values.ts";
 import { checkParents } from "./classes.ts";
 
@@ -13,7 +13,7 @@ export function addInstance(ont: Ontology, name: string, o: { of: string[]; desc
   const notes: Notes = [];
   for (const cl of classes) {
     if (cl.abstract) throw new OkbError(`${cl.name} is abstract, so it can't have direct instances. Pick one of its subclasses: ${ont.children(cl.id).map((k) => ont.label(k)).join(", ")}.`);
-    if (ont.children(cl.id).length) notes.push(`Tip: ${cl.name} has subclasses (${ont.children(cl.id).map((k) => ont.label(k)).join(", ")}). Use the most specific class that fits.`);
+    if (ont.children(cl.id).length) notes.push(tip(`Tip: ${cl.name} has subclasses (${ont.children(cl.id).map((k) => ont.label(k)).join(", ")}). Use the most specific class that fits.`));
   }
   const id = ont.newId("Instance", name);
   const inst = ont.addNode({ type: "Instance", id, name, ...(o.description ? { description: o.description } : {}), values: {} });
@@ -50,7 +50,7 @@ export function setInstanceClasses(ont: Ontology, ref: string, classes: string[]
   ont.removeEdges((e) => e.from === inst.id && e.type === "INSTANCE_OF");
   for (const c of cs) ont.addEdge(inst.id, "INSTANCE_OF", c.id);
   const lost = [...Object.keys(inst.values ?? {}), ...ont.rel.slotsWithValues(inst.id)].filter((s) => !ont.applicableSlots(inst.id).includes(s));
-  const notes = [`${inst.name} is now ${cs.map((c) => an(c.name)).join(" and ")}.`];
+  const notes: Notes = [`${inst.name} is now ${cs.map((c) => an(c.name)).join(" and ")}.`];
   if (lost.length) notes.push(`Warning: its values for ${[...new Set(lost)].map((s) => ont.label(s)).join(", ")} don't apply to the new class. Remove them (okb instance set "${inst.name}" <slot>=) or pick another class.`);
   return notes;
 }

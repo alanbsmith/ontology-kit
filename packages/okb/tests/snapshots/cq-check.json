@@ -1,0 +1,74 @@
+[
+  {
+    "number": 1,
+    "id": "cq.an5hqz",
+    "text": "Which drinks have no milk?",
+    "missing": [],
+    "extra": [],
+    "actual": [
+      "House espresso"
+    ],
+    "status": "pass",
+    "match": "exact"
+  },
+  {
+    "number": 2,
+    "id": "cq.ffbmq8",
+    "text": "What's the difference between a cortado and a latte?",
+    "missing": [],
+    "extra": [],
+    "actual": [
+      "1"
+    ],
+    "status": "pass",
+    "match": "exact"
+  },
+  {
+    "number": 3,
+    "id": "cq.tmq6hs",
+    "text": "What goes into a cappuccino?",
+    "missing": [],
+    "extra": [],
+    "actual": [
+      "Double shot",
+      "Milk foam",
+      "Steamed whole milk"
+    ],
+    "status": "pass",
+    "match": "exact"
+  },
+  {
+    "number": 4,
+    "id": "cq.pv8gg4",
+    "text": "Which drinks are a variation of another drink?",
+    "missing": [],
+    "extra": [],
+    "actual": [
+      "Cappuccino",
+      "Latte"
+    ],
+    "status": "pass",
+    "match": "exact"
+  },
+  {
+    "number": 5,
+    "id": "cq.s7b99r",
+    "text": "Which drinks on the menu come with chocolate?",
+    "missing": [],
+    "extra": [],
+    "actual": [
+      "Vertex mocha"
+    ],
+    "status": "pass",
+    "match": "exact"
+  },
+  {
+    "number": 6,
+    "id": "cq.4mz6a9",
+    "text": "How much does each drink cost?",
+    "missing": [],
+    "extra": [],
+    "actual": [],
+    "status": "none"
+  }
+]

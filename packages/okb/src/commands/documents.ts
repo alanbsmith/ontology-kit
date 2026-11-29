@@ -2,7 +2,7 @@
 import { type Command, opt } from "../command-table.ts";
 import { OkbError } from "@ontology-kit/reader";
 import * as prov from "../provenance.ts";
-import { formatNotes, renderOutline, renderQuotes, renderRules, renderSources } from "../render.ts";
+import { renderOutline, renderQuotes, renderRules, renderSources } from "../render.ts";
 import { renderResync } from "../resync.ts";
 import { outline, quotes, refreshAll } from "../workflows.ts";
 
@@ -68,7 +68,7 @@ export const documents: Command[] = [
           if (!o.all) return ctx.mutate((ont) => prov.refreshSource(ont, ctx.args[0]));
           if (ctx.args.length) throw new OkbError("--all re-checks every source; leave out the source name (or drop --all).");
           const { report, write } = await refreshAll(ctx.dir, { dryRun: o["dry-run"], record: o.record });
-          ctx.emit(() => report, () => formatNotes(renderResync(report, { dryRun: !write })));
+          ctx.emit(() => report, () => renderResync(report, { dryRun: !write }));
           // 1 when the KB no longer matches its documents (a quote is gone or a source can't be read); --strict also when blocks need work.
           if (!report.ok || (o.strict && report.worklist.length)) ctx.exit(1);
         },

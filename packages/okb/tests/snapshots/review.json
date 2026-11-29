@@ -1,0 +1,665 @@
+{
+  "step": 8,
+  "scope": {
+    "id": "ontology",
+    "type": "Ontology",
+    "conventions": {
+      "classCase": "PascalCase",
+      "classNumber": "singular",
+      "instanceCase": null,
+      "slotAffix": "none",
+      "slotCase": "camelCase",
+      "source": "chosen"
+    },
+    "createdAt": "2026-09-23T00:00:00Z",
+    "domain": "Espresso-based coffee drinks and what goes in them",
+    "kind": "application",
+    "maintainers": [
+      "head barista"
+    ],
+    "name": "Espresso drinks",
+    "outOfScope": [
+      "brewing equipment",
+      "coffee beans and roasting"
+    ],
+    "purpose": "Help baristas and customers compare drinks on a café menu",
+    "reuseReviewed": true,
+    "updatedAt": "2026-09-23T00:00:00Z",
+    "users": [
+      "baristas",
+      "customers"
+    ]
+  },
+  "judgmentRules": [
+    {
+      "rule": "hier-is-a-means-kind-of",
+      "modality": "MUST",
+      "question": "For each IS_A edge, say out loud: 'Every <child> is, by definition, a <parent>.' If you hesitate, or the honest word is 'part of' / 'has' / 'usually', it is not an is-a.",
+      "source": "Ontology 101 §4.1 Ensuring that the class hierarchy is correct, p.12",
+      "prompts": [
+        "Every Affogato is, by definition, a SweetenedDrink?",
+        "Every Americano is, by definition, a PureEspresso?",
+        "Every Breve is, by definition, a Cappuccino?",
+        "Every Breve is, by definition, a Latte?",
+        "Every CafeBombon is, by definition, a SweetenedDrink?",
+        "Every Cappuccino is, by definition, a MilkDrink?",
+        "Every Chocolate is, by definition, an Ingredient?",
+        "Every Coffee is, by definition, an Ingredient?",
+        "Every ConPanna is, by definition, a SweetenedDrink?",
+        "Every CondensedMilk is, by definition, a Milk?",
+        "Every Cortado is, by definition, a MilkDrink?",
+        "Every Espresso is, by definition, a PureEspresso?",
+        "Every EspressoDrink is, by definition, a Drink?",
+        "Every FlatWhite is, by definition, a MilkDrink?",
+        "Every Foam is, by definition, an Ingredient?",
+        "Every Gelato is, by definition, an Ingredient?",
+        "Every HalfAndHalf is, by definition, a Milk?",
+        "Every Latte is, by definition, a MilkDrink?",
+        "Every LongBlack is, by definition, a PureEspresso?",
+        "Every Lungo is, by definition, a PureEspresso?",
+        "Every Macchiato is, by definition, a MilkDrink?",
+        "Every Milk is, by definition, an Ingredient?",
+        "Every MilkDrink is, by definition, an EspressoDrink?",
+        "Every Mocha is, by definition, a SweetenedDrink?",
+        "Every PureEspresso is, by definition, an EspressoDrink?",
+        "Every Ristretto is, by definition, a PureEspresso?",
+        "Every SweetenedDrink is, by definition, an EspressoDrink?",
+        "Every Water is, by definition, an Ingredient?",
+        "Every WhippedCream is, by definition, an Ingredient?",
+        "Every WholeMilk is, by definition, a Milk?"
+      ],
+      "flags": []
+    },
+    {
+      "rule": "hier-siblings-same-generality",
+      "modality": "MUST",
+      "question": "For each parent with 2+ children, ask: 'Is any of these a kind of another one?' and 'Would an expert put these on the same level?'",
+      "source": "Ontology 101 §4.2 Analyzing siblings in a class hierarchy, p.14",
+      "prompts": [
+        "EspressoDrink → MilkDrink, PureEspresso, SweetenedDrink: equally general? Is any one a kind of another?",
+        "Ingredient → Chocolate, Coffee, Foam, Gelato, Milk, Water, WhippedCream: equally general? Is any one a kind of another?",
+        "Milk → CondensedMilk, HalfAndHalf, WholeMilk: equally general? Is any one a kind of another?",
+        "MilkDrink → Cappuccino, Cortado, FlatWhite, Latte, Macchiato: equally general? Is any one a kind of another?",
+        "PureEspresso → Americano, Espresso, LongBlack, Lungo, Ristretto: equally general? Is any one a kind of another?",
+        "SweetenedDrink → Affogato, CafeBombon, ConPanna, Mocha: equally general? Is any one a kind of another?"
+      ],
+      "flags": []
+    },
+    {
+      "rule": "hier-no-subclass-per-restriction",
+      "modality": "SHOULD_NOT",
+      "question": "For each class created mainly to hold one value of one slot, ask whether it's really just that slot's value.",
+      "source": "Ontology 101 §4.4 When to introduce a new class (or not), p.16",
+      "prompts": [
+        "Affogato differs from its parent only by origin = \"Italy\". Is it a real kind of thing experts distinguish, or just that value?",
+        "CafeBombon differs from its parent only by origin = \"Spain\". Is it a real kind of thing experts distinguish, or just that value?",
+        "ConPanna differs from its parent only by origin = \"Italy\". Is it a real kind of thing experts distinguish, or just that value?",
+        "CondensedMilk differs from its parent only by fatPercent = 8. Is it a real kind of thing experts distinguish, or just that value?",
+        "Espresso differs from its parent only by pullVolumeMl = 30. Is it a real kind of thing experts distinguish, or just that value?",
+        "HalfAndHalf differs from its parent only by fatPercent = 12. Is it a real kind of thing experts distinguish, or just that value?",
+        "Macchiato differs from its parent only by origin = \"Italy\". Is it a real kind of thing experts distinguish, or just that value?",
+        "Mocha differs from its parent only by origin = \"USA\". Is it a real kind of thing experts distinguish, or just that value?",
+        "WholeMilk differs from its parent only by fatPercent = 3. Is it a real kind of thing experts distinguish, or just that value?"
+      ],
+      "flags": []
+    },
+    {
+      "rule": "hier-class-or-value",
+      "modality": "SHOULD",
+      "question": "Use decision guide decision.class-or-value on each suspicious class/value.",
+      "source": "Ontology 101 §4.5 A new class or a property value?, p.17",
+      "prompts": [
+        "Walk decision.class-or-value on any class that feels like 'just a value', and on any enumerated value that feels like 'a different kind of thing'."
+      ],
+      "flags": []
+    },
+    {
+      "rule": "hier-stable-membership",
+      "modality": "SHOULD",
+      "question": "Could a given instance leave this class and come back tomorrow?",
+      "source": "Ontology 101 §4.5 A new class or a property value?, p.17",
+      "prompts": [
+        "For each class: could one particular instance leave it and come back later?"
+      ],
+      "flags": []
+    },
+    {
+      "rule": "inst-natural-hierarchy-as-classes",
+      "modality": "SHOULD",
+      "question": "Are any instances 'inside' other instances in the domain (regions, org units, categories)?",
+      "source": "Ontology 101 §4.6 An instance or a class?, p.18",
+      "prompts": [
+        "Slot variationOf links Drink instances to each other. If it expresses 'inside of' / 'kind of', those things may be a hierarchy and should be classes.",
+        "Are any instances 'inside' other instances in the domain (regions, org units, categories)?"
+      ],
+      "flags": []
+    },
+    {
+      "rule": "inst-granularity",
+      "modality": "SHOULD",
+      "question": "What are the most specific things that appear in answers to your competency questions? Those should be instances.",
+      "source": "Ontology 101 §4.6 An instance or a class?, p.18",
+      "prompts": [
+        "Instances currently live under: Affogato, Breve, Cappuccino, Chocolate, Coffee, Cortado, Espresso, FlatWhite, Foam, Gelato, HalfAndHalf, Macchiato, Mocha, Water, WhippedCream, WholeMilk. Are these the things your competency questions ask about?"
+      ],
+      "flags": []
+    },
+    {
+      "rule": "slot-domain-fits-all",
+      "modality": "MUST",
+      "question": "For each slot, check every class it's inherited by. Does each one really have this property?",
+      "source": "Ontology 101 §3 Step 6, Domain and range of a slot, p.11",
+      "prompts": [
+        "contains applies to Drink, EspressoDrink, MilkDrink, PureEspresso, SweetenedDrink, Cappuccino, Cortado, FlatWhite, Latte, Macchiato, Americano, Espresso, LongBlack, Lungo, Ristretto, Affogato, CafeBombon, ConPanna, Mocha, Breve. Does every one of these really have it?",
+        "espressoToMilkRatio applies to MilkDrink, Cappuccino, Cortado, FlatWhite, Latte, Macchiato, Breve. Does every one of these really have it?",
+        "fatPercent applies to Milk, CondensedMilk, HalfAndHalf, WholeMilk. Does every one of these really have it?",
+        "origin applies to Drink, EspressoDrink, MilkDrink, PureEspresso, SweetenedDrink, Cappuccino, Cortado, FlatWhite, Latte, Macchiato, Americano, Espresso, LongBlack, Lungo, Ristretto, Affogato, CafeBombon, ConPanna, Mocha, Breve. Does every one of these really have it?",
+        "pourOrder applies to Drink, EspressoDrink, MilkDrink, PureEspresso, SweetenedDrink, Cappuccino, Cortado, FlatWhite, Latte, Macchiato, Americano, Espresso, LongBlack, Lungo, Ristretto, Affogato, CafeBombon, ConPanna, Mocha, Breve. Does every one of these really have it?",
+        "pullVolumeMl applies to EspressoDrink, MilkDrink, PureEspresso, SweetenedDrink, Cappuccino, Cortado, FlatWhite, Latte, Macchiato, Americano, Espresso, LongBlack, Lungo, Ristretto, Affogato, CafeBombon, ConPanna, Mocha, Breve. Does every one of these really have it?",
+        "texture applies to MilkDrink, Cappuccino, Cortado, FlatWhite, Latte, Macchiato, Breve. Does every one of these really have it?",
+        "usedIn applies to Ingredient, Chocolate, Coffee, Foam, Gelato, Milk, Water, WhippedCream, CondensedMilk, HalfAndHalf, WholeMilk. Does every one of these really have it?",
+        "variationOf applies to Drink, EspressoDrink, MilkDrink, PureEspresso, SweetenedDrink, Cappuccino, Cortado, FlatWhite, Latte, Macchiato, Americano, Espresso, LongBlack, Lungo, Ristretto, Affogato, CafeBombon, ConPanna, Mocha, Breve. Does every one of these really have it?"
+      ],
+      "flags": []
+    },
+    {
+      "rule": "scope-cq-families",
+      "modality": "SHOULD",
+      "question": "For each answered competency question: what's its family (the same question about sibling classes or other instances, and the questions next to it about the same subject)? Would the ontology answer them? Is each one you don't want recorded as out of scope?",
+      "source": "Ontology 101 §3 Step 1, Competency questions, p.5",
+      "prompts": [
+        "cq.an5hqz \"Which drinks have no milk?\": would you also ask the same question about EspressoDrink, or more about Drink: origin, pourOrder?",
+        "cq.an5hqz \"Which drinks have no milk?\": would you also ask the same question about Coffee, Foam, Gelato, Water, or more about Milk: fatPercent, usedIn?",
+        "cq.ffbmq8 \"What's the difference between a cortado and a latte?\": would you also ask the same question about FlatWhite, Macchiato, or more about Cortado: pullVolumeMl, origin, pourOrder?",
+        "cq.pv8gg4 \"Which drinks are a variation of another drink?\": would you also ask more about Breve: pullVolumeMl, origin, pourOrder?",
+        "cq.s7b99r \"Which drinks on the menu come with chocolate?\": would you also ask the same question about Coffee, Foam, Gelato, Water, or more about Chocolate: usedIn?",
+        "cq.s7b99r \"Which drinks on the menu come with chocolate?\": would you also ask the same question about Affogato, CafeBombon, ConPanna, or more about Mocha: pullVolumeMl, origin, pourOrder?",
+        "cq.tmq6hs \"What goes into a cappuccino?\": would you also ask the same question about FlatWhite, Macchiato, or more about Cappuccino: pullVolumeMl, origin, pourOrder?",
+        "For each family you don't want: record it as out of scope (out of scope so far: brewing equipment, coffee beans and roasting)."
+      ],
+      "flags": []
+    },
+    {
+      "rule": "doc-record-decisions",
+      "modality": "SHOULD",
+      "question": "Look for multiple inheritance, terminological classes, class-vs-value choices, things deliberately left out, and flagged findings you decided to keep. Does each have a DesignDecision?",
+      "source": "Ontology 101 §4.7 Limiting the scope, p.20",
+      "prompts": [
+        "What would surprise someone reusing this ontology for a different purpose? Is each of those choices recorded?"
+      ],
+      "flags": [
+        "Multiple inheritance without a recorded reason: Breve.",
+        "Terms left out of scope with no note: tip jar."
+      ]
+    },
+    {
+      "rule": "reuse-considered",
+      "modality": "SHOULD",
+      "question": "Did you look for an industry standard, internal glossary, spreadsheet or schema that already names these things? Is there a system you must interoperate with?",
+      "source": "Ontology 101 §3 Step 2. Consider reusing existing ontologies, p.5",
+      "prompts": [],
+      "flags": []
+    }
+  ],
+  "classes": [
+    {
+      "id": "c.affogato",
+      "name": "Affogato",
+      "description": "A scoop of gelato drowned in a shot of espresso.",
+      "parents": [
+        "SweetenedDrink"
+      ],
+      "children": [],
+      "ownSlots": [],
+      "instances": 1
+    },
+    {
+      "id": "c.americano",
+      "name": "Americano",
+      "description": "Espresso topped up with hot water.",
+      "parents": [
+        "PureEspresso"
+      ],
+      "children": [],
+      "ownSlots": [],
+      "instances": 0
+    },
+    {
+      "id": "c.breve",
+      "name": "Breve",
+      "description": "A latte or cappuccino made with half-and-half instead of milk.",
+      "parents": [
+        "Cappuccino",
+        "Latte"
+      ],
+      "children": [],
+      "ownSlots": [],
+      "instances": 1
+    },
+    {
+      "id": "c.cafe-bombon",
+      "name": "CafeBombon",
+      "description": "Espresso layered with condensed milk.",
+      "parents": [
+        "SweetenedDrink"
+      ],
+      "children": [],
+      "ownSlots": [],
+      "instances": 0
+    },
+    {
+      "id": "c.cappuccino",
+      "name": "Cappuccino",
+      "description": "Espresso with steamed milk and a thick cap of foam.",
+      "parents": [
+        "MilkDrink"
+      ],
+      "children": [
+        "Breve"
+      ],
+      "ownSlots": [],
+      "instances": 1
+    },
+    {
+      "id": "c.chocolate",
+      "name": "Chocolate",
+      "description": "Chocolate syrup or powder.",
+      "parents": [
+        "Ingredient"
+      ],
+      "children": [],
+      "ownSlots": [],
+      "instances": 1
+    },
+    {
+      "id": "c.coffee",
+      "name": "Coffee",
+      "description": "Ground coffee, pulled as espresso.",
+      "parents": [
+        "Ingredient"
+      ],
+      "children": [],
+      "ownSlots": [],
+      "instances": 1
+    },
+    {
+      "id": "c.con-panna",
+      "name": "ConPanna",
+      "description": "Espresso topped with whipped cream.",
+      "parents": [
+        "SweetenedDrink"
+      ],
+      "children": [],
+      "ownSlots": [],
+      "instances": 0
+    },
+    {
+      "id": "c.condensed-milk",
+      "name": "CondensedMilk",
+      "description": "Sweetened, thickened milk.",
+      "parents": [
+        "Milk"
+      ],
+      "children": [],
+      "ownSlots": [],
+      "instances": 0
+    },
+    {
+      "id": "c.cortado",
+      "name": "Cortado",
+      "description": "Espresso cut with an equal amount of warm milk.",
+      "parents": [
+        "MilkDrink"
+      ],
+      "children": [],
+      "ownSlots": [],
+      "instances": 1
+    },
+    {
+      "id": "c.drink",
+      "name": "Drink",
+      "description": "Any coffee drink on the menu.",
+      "parents": [],
+      "children": [
+        "EspressoDrink"
+      ],
+      "ownSlots": [
+        "contains",
+        "origin",
+        "pourOrder",
+        "variationOf"
+      ],
+      "abstract": true,
+      "instances": 0
+    },
+    {
+      "id": "c.espresso",
+      "name": "Espresso",
+      "description": "A short, strong shot pulled through finely ground coffee.",
+      "parents": [
+        "PureEspresso"
+      ],
+      "children": [],
+      "ownSlots": [],
+      "instances": 1
+    },
+    {
+      "id": "c.espresso-drink",
+      "name": "EspressoDrink",
+      "description": "A drink built on a shot of espresso.",
+      "parents": [
+        "Drink"
+      ],
+      "children": [
+        "MilkDrink",
+        "PureEspresso",
+        "SweetenedDrink"
+      ],
+      "ownSlots": [
+        "pullVolumeMl"
+      ],
+      "abstract": true,
+      "instances": 0
+    },
+    {
+      "id": "c.flat-white",
+      "name": "FlatWhite",
+      "description": "Espresso with a thin layer of velvety milk.",
+      "parents": [
+        "MilkDrink"
+      ],
+      "children": [],
+      "ownSlots": [],
+      "instances": 1
+    },
+    {
+      "id": "c.foam",
+      "name": "Foam",
+      "description": "Milk aerated with steam.",
+      "parents": [
+        "Ingredient"
+      ],
+      "children": [],
+      "ownSlots": [],
+      "instances": 1
+    },
+    {
+      "id": "c.gelato",
+      "name": "Gelato",
+      "description": "Italian ice cream.",
+      "parents": [
+        "Ingredient"
+      ],
+      "children": [],
+      "ownSlots": [],
+      "instances": 1
+    },
+    {
+      "id": "c.half-and-half",
+      "name": "HalfAndHalf",
+      "description": "Equal parts milk and cream.",
+      "parents": [
+        "Milk"
+      ],
+      "children": [],
+      "ownSlots": [],
+      "instances": 1
+    },
+    {
+      "id": "c.ingredient",
+      "name": "Ingredient",
+      "description": "Something that goes into a drink.",
+      "parents": [],
+      "children": [
+        "Chocolate",
+        "Coffee",
+        "Foam",
+        "Gelato",
+        "Milk",
+        "Water",
+        "WhippedCream"
+      ],
+      "ownSlots": [
+        "usedIn"
+      ],
+      "abstract": true,
+      "instances": 0
+    },
+    {
+      "id": "c.latte",
+      "name": "Latte",
+      "description": "Espresso with a lot of steamed milk and a little foam.",
+      "parents": [
+        "MilkDrink"
+      ],
+      "children": [
+        "Breve"
+      ],
+      "ownSlots": [],
+      "instances": 0
+    },
+    {
+      "id": "c.long-black",
+      "name": "LongBlack",
+      "description": "Hot water with espresso poured on top.",
+      "parents": [
+        "PureEspresso"
+      ],
+      "children": [],
+      "ownSlots": [],
+      "instances": 0
+    },
+    {
+      "id": "c.lungo",
+      "name": "Lungo",
+      "description": "A longer shot pulled with more water.",
+      "parents": [
+        "PureEspresso"
+      ],
+      "children": [],
+      "ownSlots": [],
+      "instances": 0
+    },
+    {
+      "id": "c.macchiato",
+      "name": "Macchiato",
+      "description": "Espresso marked with a spoonful of milk foam.",
+      "parents": [
+        "MilkDrink"
+      ],
+      "children": [],
+      "ownSlots": [],
+      "instances": 1
+    },
+    {
+      "id": "c.milk",
+      "name": "Milk",
+      "description": "Any milk or cream added to a drink.",
+      "parents": [
+        "Ingredient"
+      ],
+      "children": [
+        "CondensedMilk",
+        "HalfAndHalf",
+        "WholeMilk"
+      ],
+      "ownSlots": [
+        "fatPercent"
+      ],
+      "abstract": true,
+      "instances": 0
+    },
+    {
+      "id": "c.milk-drink",
+      "name": "MilkDrink",
+      "description": "An espresso drink with milk.",
+      "parents": [
+        "EspressoDrink"
+      ],
+      "children": [
+        "Cappuccino",
+        "Cortado",
+        "FlatWhite",
+        "Latte",
+        "Macchiato"
+      ],
+      "ownSlots": [
+        "espressoToMilkRatio",
+        "texture"
+      ],
+      "abstract": true,
+      "instances": 0
+    },
+    {
+      "id": "c.mocha",
+      "name": "Mocha",
+      "description": "Espresso with chocolate and steamed milk.",
+      "parents": [
+        "SweetenedDrink"
+      ],
+      "children": [],
+      "ownSlots": [],
+      "instances": 1
+    },
+    {
+      "id": "c.pure-espresso",
+      "name": "PureEspresso",
+      "description": "An espresso drink with nothing but coffee and water.",
+      "parents": [
+        "EspressoDrink"
+      ],
+      "children": [
+        "Americano",
+        "Espresso",
+        "LongBlack",
+        "Lungo",
+        "Ristretto"
+      ],
+      "ownSlots": [],
+      "abstract": true,
+      "instances": 0
+    },
+    {
+      "id": "c.ristretto",
+      "name": "Ristretto",
+      "description": "A shorter, sweeter shot pulled with less water.",
+      "parents": [
+        "PureEspresso"
+      ],
+      "children": [],
+      "ownSlots": [],
+      "instances": 0
+    },
+    {
+      "id": "c.sweetened-drink",
+      "name": "SweetenedDrink",
+      "description": "An espresso drink with chocolate, cream or gelato.",
+      "parents": [
+        "EspressoDrink"
+      ],
+      "children": [
+        "Affogato",
+        "CafeBombon",
+        "ConPanna",
+        "Mocha"
+      ],
+      "ownSlots": [],
+      "abstract": true,
+      "instances": 0
+    },
+    {
+      "id": "c.water",
+      "name": "Water",
+      "description": "Hot water.",
+      "parents": [
+        "Ingredient"
+      ],
+      "children": [],
+      "ownSlots": [],
+      "instances": 1
+    },
+    {
+      "id": "c.whipped-cream",
+      "name": "WhippedCream",
+      "description": "Cream whipped until light.",
+      "parents": [
+        "Ingredient"
+      ],
+      "children": [],
+      "ownSlots": [],
+      "instances": 1
+    },
+    {
+      "id": "c.whole-milk",
+      "name": "WholeMilk",
+      "description": "Whole cow's milk.",
+      "parents": [
+        "Milk"
+      ],
+      "children": [],
+      "ownSlots": [],
+      "instances": 1
+    }
+  ],
+  "decisions": [
+    {
+      "id": "d.0a44cm",
+      "type": "DesignDecision",
+      "createdAt": "2026-09-23T00:00:03Z",
+      "date": "2026-09-23",
+      "decision": "HalfAndHalf keeps its everyday name.",
+      "metaRules": [
+        "naming-subclass-names-consistent"
+      ],
+      "rationale": "That's what the carton says.",
+      "title": "Milk names stay natural",
+      "updatedAt": "2026-09-23T00:00:03Z"
+    },
+    {
+      "id": "d.8wg5vc",
+      "type": "DesignDecision",
+      "createdAt": "2026-09-23T00:00:02Z",
+      "date": "2026-09-23",
+      "decision": "The pure espresso drinks keep their menu names.",
+      "metaRules": [
+        "naming-subclass-names-consistent"
+      ],
+      "rationale": "Nobody orders a LongBlackEspresso.",
+      "title": "Menu names for pure espressos",
+      "updatedAt": "2026-09-23T00:00:02Z"
+    },
+    {
+      "id": "d.386rne",
+      "type": "DesignDecision",
+      "createdAt": "2026-09-23T00:00:01Z",
+      "date": "2026-09-23",
+      "decision": "Espresso, Ristretto, Lungo and the other drinks keep the names a menu uses.",
+      "metaRules": [
+        "naming-subclass-names-consistent"
+      ],
+      "rationale": "Baristas say Lungo, not LungoEspresso. The parent names group them, so the children don't repeat a word.",
+      "title": "Drinks keep their own names",
+      "updatedAt": "2026-09-23T00:00:01Z"
+    },
+    {
+      "id": "d.h6nzmn",
+      "type": "DesignDecision",
+      "createdAt": "2026-09-23T00:00:00Z",
+      "date": "2026-09-23",
+      "decision": "Build from scratch.",
+      "rationale": "No coffee vocabulary is small enough to teach with, so this ontology starts from scratch. A real café would look at a food or beverage vocabulary first.",
+      "title": "No existing ontology reused",
+      "updatedAt": "2026-09-23T00:00:00Z"
+    },
+    {
+      "id": "d.jctqnh",
+      "type": "DesignDecision",
+      "createdAt": "2026-09-23T00:00:04Z",
+      "date": "2026-09-23",
+      "decision": "Every drink type, Cortado included, is a class. Items on the menu are instances.",
+      "rationale": "The questions compare kinds of drinks, and each kind has its own facts. A café that only listed menu items would model them as instances.",
+      "title": "Cortado is a class",
+      "updatedAt": "2026-09-23T00:00:04Z"
+    }
+  ]
+}

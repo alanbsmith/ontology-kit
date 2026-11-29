@@ -40,6 +40,40 @@ Each question names your classes, so you can answer it in a minute. The line und
 
 When you hesitate on a question, that's a finding. Fix the model, or write down why it's fine as it is.
 
+## Try a query
+
+A competency question can store a query and the names it must return (`okb cq answer`, then `okb cq check`). To try a query first, run it with `okb query`. It takes the same one-key JSON object (`find`, `traverse` or `slots`), prints what it returns and changes nothing. Quote the JSON so your shell passes it as one argument. These runs use the [espresso example](../../packages/okb/examples/espresso/):
+
+```bash
+okb query '{"traverse":{"from":"Cortado","slot":"espressoToMilkRatio"}}'
+```
+
+```text
+1 from Cortado
+```
+
+Add `--json` for output a script can read. It prints `{kind, hits}` and gives the same bytes every time you run it:
+
+```bash
+okb query '{"traverse":{"from":"Cortado","slot":"espressoToMilkRatio"}}' --json
+```
+
+```json
+{
+  "kind": "traverse",
+  "hits": [
+    {
+      "name": "1",
+      "value": 1,
+      "from": "c.cortado",
+      "depth": 1
+    }
+  ]
+}
+```
+
+When it returns what you expect, store the same text with `okb cq answer 2 --query '<the same JSON>' --expect 1`. A bad query, such as a class that doesn't exist, prints a message and exits with code 2. To look at one thing instead of running a query, use `okb show`.
+
 ## Record what you decide
 
 If you keep something the validator warns about, record why. A [design decision](../GLOSSARY.md#concept-design-decision) can turn a warning into a note, and it stays in the ontology for the next person:

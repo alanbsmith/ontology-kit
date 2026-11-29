@@ -329,6 +329,17 @@
     {
       "id": "cq.an5hqz",
       "type": "CompetencyQuestion",
+      "answer": {
+        "expect": [
+          "House espresso"
+        ],
+        "match": "exact",
+        "query": {
+          "find": {
+            "class": "PureEspresso"
+          }
+        }
+      },
       "createdAt": "2026-09-23T00:00:00Z",
       "status": "draft",
       "text": "Which drinks have no milk?",
@@ -337,6 +348,18 @@
     {
       "id": "cq.ffbmq8",
       "type": "CompetencyQuestion",
+      "answer": {
+        "expect": [
+          "1"
+        ],
+        "match": "exact",
+        "query": {
+          "traverse": {
+            "from": "Cortado",
+            "slot": "espressoToMilkRatio"
+          }
+        }
+      },
       "createdAt": "2026-09-23T00:00:01Z",
       "status": "draft",
       "text": "What's the difference between a cortado and a latte?",
@@ -345,6 +368,19 @@
     {
       "id": "cq.pv8gg4",
       "type": "CompetencyQuestion",
+      "answer": {
+        "expect": [
+          "Cappuccino",
+          "Latte"
+        ],
+        "match": "exact",
+        "query": {
+          "traverse": {
+            "from": "Breve",
+            "slot": "variationOf"
+          }
+        }
+      },
       "createdAt": "2026-09-23T00:00:03Z",
       "status": "draft",
       "text": "Which drinks are a variation of another drink?",
@@ -353,6 +389,20 @@
     {
       "id": "cq.s7b99r",
       "type": "CompetencyQuestion",
+      "answer": {
+        "expect": [
+          "Vertex mocha"
+        ],
+        "match": "exact",
+        "query": {
+          "find": {
+            "class": "Drink",
+            "where": {
+              "contains": "Chocolate syrup"
+            }
+          }
+        }
+      },
       "createdAt": "2026-09-23T00:00:04Z",
       "status": "draft",
       "text": "Which drinks on the menu come with chocolate?",
@@ -361,6 +411,20 @@
     {
       "id": "cq.tmq6hs",
       "type": "CompetencyQuestion",
+      "answer": {
+        "expect": [
+          "Double shot",
+          "Steamed whole milk",
+          "Milk foam"
+        ],
+        "match": "exact",
+        "query": {
+          "traverse": {
+            "from": "Vertex cappuccino",
+            "slot": "contains"
+          }
+        }
+      },
       "createdAt": "2026-09-23T00:00:02Z",
       "status": "draft",
       "text": "What goes into a cappuccino?",

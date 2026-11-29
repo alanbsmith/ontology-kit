@@ -63,7 +63,7 @@ jobs:
           fi
           if [ "$alpha" = true ]; then
             # An alpha build: no changelog entry and no tag on main. The version is the next minor after the
-            # newest stable tag plus -alpha.N (N the commits since that minor's .0 release), so the branch's package.json files are never edited.
+            # newest stable tag plus -alpha.N (N the commits since that minor's .0 release, unpadded because semver forbids leading zeros), so the branch's package.json files are never edited.
             version="$(node scripts/release.ts alpha-version)"
             {
               echo "version=$version"
@@ -202,7 +202,9 @@ jobs:
       # The tarball paths start with ./ because npm reads `tarballs/x.tgz` as a GitHub owner/repo shorthand.
       # In dependency order: the reader package, then okb (which depends on it), then the wrapper.
       # A version already on npm is skipped, so a re-run finishes a release that stopped halfway. That is safe for
-      # alphas too: an alpha's number is the branch's commit count since the stable minor, so one version is exactly one commit.
+      # alphas too, but only while prerelease/alpha is never rewritten: an alpha's number is the branch's commit count since
+      # the minor's .0 release (unpadded: semver forbids leading zeros), so one version is one commit only if history only
+      # grows. The branch ruleset forbids force pushes; a rewrite could skip a new commit that reuses a published number.
       # `npm publish` of a tarball does the OIDC token exchange; provenance is on explicitly so the
       # publish fails rather than going out without it.
       - name: Publish @ontology-kit/reader, @ontology-kit/okb, then ontology-kit
@@ -224,7 +226,7 @@ jobs:
 
   # Needs the repository write access that the publish job must not have, and nothing else.
   # An alpha gets no GitHub release: a release needs a tag, and alphas are not tagged (npm and its provenance
-  # record are the alpha's only trace, and one alpha version is exactly one commit).
+  # record are the alpha's only trace, and one alpha version is one commit while the branch is never rewritten).
   github-release:
     name: Create the GitHub release
     needs: [verify, pack, publish]

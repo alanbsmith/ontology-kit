@@ -1,6 +1,6 @@
 # Rules
 
-<!-- Generated from the meta-KB (v2.6.3) by `pnpm run docs`. Don't edit by hand: change `packages/okb/meta-kb/src/*.yaml` and regenerate. -->
+<!-- Generated from the meta-KB (v2.8.0) by `pnpm run docs`. Don't edit by hand: change `packages/okb/meta-kb/src/*.yaml` and regenerate. -->
 
 A rule is one thing okb checks about your ontology, such as "a class can't be its own ancestor" or "every slot says what kind of value it holds". `okb validate` runs them and reports the ones your ontology breaks. The ontology-review skill asks about the ones only a person can judge.
 
@@ -2457,6 +2457,61 @@ Competency questions are the litmus test: does the ontology contain enough infor
 
 <div class="head">
 
+<a id="rule-scope-cq-expected-answer"></a>
+### `scope-cq-expected-answer`
+
+<p class="chips"><span class="chip warning">SHOULD · warning</span> <span class="chip">Likely-case check</span> <span class="chip">Follows from the source</span> <span class="chip">From step 8</span></p>
+
+</div>
+
+<div class="row">
+<span class="label">Rule</span>
+
+Each competency question should record the answer the ontology is expected to give.
+
+</div>
+
+<div class="row">
+<span class="label">In plain words</span>
+
+Write down what each question should return, so a script can tell you when a change stops the ontology from answering it.
+
+</div>
+
+<div class="row">
+<span class="label">Why</span>
+
+Competency questions are the litmus test, but a test nobody runs proves nothing. A stored query and its expected names turn each question into a regression check that `okb cq check` and `okb check` run on every change. okb can see that no answer is stored, not that the stored one is the right answer.
+
+</div>
+
+<div class="row">
+<span class="label">Ask yourself</span>
+
+Read each stored query next to its question: does it really ask what the question asks?
+
+</div>
+
+<div class="row">
+<span class="label">How to fix</span>
+
+`okb cq answer <n> --query '<JSON>' --expect A,B,C`.
+
+</div>
+
+<details class="sources"><summary>Source</summary>
+
+> “These questions will serve as the litmus test later: Does the ontology contain enough information to answer these types of questions?”  
+> — Ontology 101 §3 Step 1, Competency questions, p.5
+
+</details>
+
+</section>
+
+<section class="entry">
+
+<div class="head">
+
 <a id="rule-scope-no-unneeded"></a>
 ### `scope-no-unneeded`
 
@@ -2870,6 +2925,47 @@ Every other check assumes the graph is structurally sound.
 <span class="label">How to fix</span>
 
 Fix the node/edge named in the finding (or undo the hand edit).
+
+</div>
+
+</section>
+
+<section class="entry">
+
+<div class="head">
+
+<a id="rule-struct-no-save-leftovers"></a>
+### `struct-no-save-leftovers`
+
+<p class="chips"><span class="chip warning">SHOULD · warning</span> <span class="chip">Automatic check</span> <span class="chip">Toolkit convention</span> <span class="chip">From step 1</span></p>
+
+</div>
+
+<div class="row">
+<span class="label">Rule</span>
+
+An ontology folder should hold no leftovers of an interrupted save: no okb.json.tmp, nodes.jsonl.tmp or edges.jsonl.tmp, and no .okb.saving.tmp marker.
+
+</div>
+
+<div class="row">
+<span class="label">In plain words</span>
+
+A save that was killed halfway can leave new nodes next to old edges, and nothing else notices. Leftover temp files are the sign.
+
+</div>
+
+<div class="row">
+<span class="label">Why</span>
+
+A folder with leftovers can pass every other check while some of its files come from an older save. Older okb versions, and a save killed before it finished writing, leave temp files with no marker, so no load finishes them on its own.
+
+</div>
+
+<div class="row">
+<span class="label">How to fix</span>
+
+If a command is running, wait for it. If the marker is there, run any okb command that changes this folder: it finishes the save. If only `*.tmp` files are there, run `okb validate` to check the real files agree (a save killed halfway can leave new nodes beside old edges), restore the folder from git or a backup if they don't, then delete the leftovers.
 
 </div>
 

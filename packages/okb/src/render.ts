@@ -1,9 +1,11 @@
 /** Human-readable output: findings, explanations, trees, node details, Mermaid diagrams. */
 import { ruleUrl } from "./site.ts";
+import type { Note } from "./ops.ts";
 import { MetaKB, explainName, type Explainable, type MetaStep } from "./metakb.ts";
 import { edgeProps, nodeLabel, type CompetencyQuestionNode, type DesignDecisionNode, type Ontology, type OkbNode, type SlotNode, type SourceLocationNode, type SourceNode } from "@ontology-kit/reader";
 import { type Finding } from "./types.ts";
 import * as naming from "./naming.ts";
+import type { QueryResult } from "@ontology-kit/reader";
 import type { CheckReport } from "./check.ts";
 import type { MdDoc } from "./markdown.ts";
 import type { ReviewItem } from "./review.ts";
@@ -389,11 +391,9 @@ export function formatCheck(report: CheckReport, name: string): string {
 
 // ---- Terminal output for the command records (src/commands/). Each returns lines; the runner prints them. ----
 
-/** A note that teaches rather than reports is shown dimmed. */
-const TIP = /^(Tip|Add a|Attach|Decide|Say which|List the)/;
-
-export function formatNotes(notes: readonly string[]): string[] {
-  return notes.map((n) => (TIP.test(n) ? c.dim("  " + n) : n));
+/** A tip teaches rather than reports, so it is shown dimmed and indented. */
+export function formatNotes(notes: readonly Note[]): string[] {
+  return notes.map((n) => (typeof n === "string" ? n : c.dim("  " + n.text)));
 }
 
 export function renderInit(name: string, root: string, folder: string, guide: string): string[] {
@@ -418,6 +418,7 @@ export function renderQuestions(ont: Ontology, qs: readonly CompetencyQuestionNo
     const num = ont.displayNumber(q);
     out.push(`${c.bold(String(num).padEnd(3))} ${q.text} ${c.dim(`[${q.status ?? "draft"}]`)}`);
     out.push(c.dim(`       needs: ${needs.length ? needs.join(", ") : "(not linked yet: okb cq link " + num + " <Class|slot>...)"}`));
+    out.push(c.dim(`       answer: ${q.answer ? q.answer.expect.join(", ") + (q.answer.match === "includes" ? " (and maybe more)" : "") : "(none stored: okb cq answer " + num + " --query '...' --expect ...)"}`));
   }
   return out;
 }
@@ -607,6 +608,21 @@ export function renderDiagramWritten(out: string): string {
   return `Wrote ${out}. Open it in GitHub, VS Code (Markdown preview), or mermaid.live.`;
 }
 
-export function renderExportWritten(out: string, g: { nodes: unknown[]; relationships: unknown[]; notes: string[] }, fmt: string): string[] {
-  return [`Wrote ${out}: ${g.nodes.length} nodes, ${g.relationships.length} relationships (${fmt}).`, ...g.notes.map((n) => c.dim("  " + n))];
+export function renderChangeSetWritten(out: string, s: { nodesAdded: number; nodesChanged: number; nodesRemoved: number; relationshipsAdded: number; relationshipsChanged: number; relationshipsRemoved: number }): string[] {
+  return [`Wrote ${out}: a change set (cypher). Nodes: ${s.nodesAdded} added, ${s.nodesChanged} changed, ${s.nodesRemoved} removed. Relationships: ${s.relationshipsAdded} added, ${s.relationshipsChanged} changed, ${s.relationshipsRemoved} removed.`];
+}
+
+export function renderExportWritten(out: string, g: { nodes: unknown[]; relationships: unknown[]; notes: string[] }, fmt: string, files?: string[]): string[] {
+  const where = files ? `${out}/ (${files.join(", ")})` : out;
+  return [`Wrote ${where}: ${g.nodes.length} nodes, ${g.relationships.length} relationships (${fmt}).`, ...g.notes.map((n) => c.dim("  " + n))];
+}
+
+/** `okb query` as text: one line per hit, the kind in a heading. */
+export function renderQueryResult(ont: Ontology, r: QueryResult): string[] {
+  if (!r.hits.length) return [c.dim(`No ${r.kind} results.`)];
+  const out: string[] = [];
+  if (r.kind === "find") for (const h of r.hits) out.push(h.name);
+  else if (r.kind === "slots") for (const h of r.hits) out.push(`${h.name} ${c.dim(`(${h.relationship ? "relationship" : "property"}${h.valueType ? `, ${h.valueType}` : ""})`)}`);
+  else for (const h of r.hits) out.push(`${h.name}${h.type ? " " + c.dim(`(${h.type})`) : ""} ${c.dim(`from ${ont.label(h.from)}${h.depth > 1 ? `, hop ${h.depth}` : ""}${h.inheritedFrom ? `, inherited from ${ont.label(h.inheritedFrom)}` : ""}`)}`);
+  return out;
 }

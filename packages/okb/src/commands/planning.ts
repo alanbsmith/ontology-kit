@@ -1,7 +1,8 @@
 /** Planning: scope, competency questions, reuse and terms (steps 1 to 3). */
 import { type Command, opt } from "../command-table.ts";
-import { type CompetencyQuestionNode } from "@ontology-kit/reader";
+import { OkbError, type CompetencyQuestionNode } from "@ontology-kit/reader";
 import * as ops from "../ops.ts";
+import { checkQuestions, describeResult } from "../cqanswer.ts";
 import { renderQuestions, renderReuse, renderScope, renderTerms } from "../render.ts";
 
 const { str, strs } = opt;
@@ -97,6 +98,42 @@ export const planning: Command[] = [
         ],
         options: { text: str, status: str },
         run: (ctx) => ctx.mutate((ont) => ops.setCQ(ont, ctx.args[0], { text: ctx.opts.text, status: ctx.opts.status })),
+      },
+      {
+        sub: "answer",
+        description: "Stores the answer a question should get: a query (one JSON object) and the names it must return. The query is `{\"find\": {\"class\": ..., \"where\": {slot: value}}}` (instances of a class), `{\"traverse\": {\"from\": ..., \"slot\": ...}}` (what a slot gives for one thing) or `{\"slots\": {\"of\": ...}}` (a thing's slots). `okb cq check` runs it later.",
+        examples: ["okb cq answer 6 --query '{\"traverse\":{\"from\":\"Chateau Morgon\",\"slot\":\"produces\"}}' --expect \"Chateau Morgon Beaujolais\""],
+        args: [
+          ["<number>", "number", "The question's number."],
+          ["--query", "JSON", "The query to run."],
+          ["--expect", "list", "The names it must return, separated by commas."],
+          ["--exact", "flag", "Fail on a name that isn't listed (the default)."],
+          ["--includes", "flag", "Pass as long as the listed names are there."],
+        ],
+        options: { query: str, expect: strs, exact: opt.bool, includes: opt.bool },
+        usage: "Usage: okb cq answer <question number> --query '<JSON>' --expect A,B,C [--exact|--includes]",
+        min: 1,
+        max: 1,
+        cheat: { example: "okb cq answer 1 --query '{...}' --expect A,B", description: "Store a question's expected answer" },
+        run: (ctx) => {
+          const o = ctx.opts;
+          if (o.query === undefined || o.expect === undefined) throw new OkbError("cq answer needs --query and --expect.");
+          if (o.exact && o.includes) throw new OkbError("Use --exact or --includes, not both.");
+          ctx.mutate((ont) => ops.answerCQ(ont, ctx.args[0], { query: o.query, expect: o.expect, match: o.includes ? "includes" : "exact" }));
+        },
+      },
+      {
+        sub: "check",
+        description: "Runs each question's stored query and compares the names with the expected answer. Prints pass, fail (with the missing and extra names) or no answer stored for each question, and exits non-zero when any fails. `okb check` includes it.",
+        examples: ["okb cq check", "okb cq check --json"],
+        args: [],
+        usage: "Usage: okb cq check [--json]",
+        max: 0,
+        run: (ctx) => {
+          const results = checkQuestions(ctx.load());
+          ctx.emit(() => results, () => (results.length ? results.map(describeResult) : ["No competency questions yet."]));
+          ctx.exit(results.some((r) => r.status === "fail") ? 1 : 0);
+        },
       },
       {
         sub: "remove",

@@ -20,9 +20,9 @@ describe("command records", () => {
     }
   });
 
-  it("run, unless they only describe a variant of another form or rewrite to another command", () => {
+  it("run, unless they only describe a variant of another form", () => {
     for (const { cmd, form } of forms) {
-      if (cmd.rewrite || form.run) continue;
+      if (form.run) continue;
       assert.ok(form.sub?.startsWith("--"), `okb ${cmd.name} ${form.sub ?? ""} has no run`);
     }
   });
@@ -45,8 +45,8 @@ describe("command records", () => {
   });
 
   it("have examples that reach their own form", () => {
-    for (const { cmd, form } of forms) {
-      if (cmd.rewrite || !form.run) continue;
+    for (const { form } of forms) {
+      if (!form.run) continue;
       for (const example of form.examples) {
         const words = example.split(" ").slice(1);
         const hit = resolve(COMMANDS, words);
@@ -72,6 +72,16 @@ describe("resolving a command line", () => {
     assert.equal(resolve(COMMANDS, ["release", "1.0.0"]).form.sub, undefined);
   });
 
+  it("gives property and relationship their own forms, with no rewrite to slot", () => {
+    for (const [cmd, sub] of [["property", "add"], ["property", "set"], ["relationship", "add"], ["relationship", "set"], ["relationship", "inverse"], ["relationship", "property"]]) {
+      const hit = resolve(COMMANDS, [cmd, sub, "x"]);
+      assert.equal(hit.cmd.name, cmd);
+      assert.equal(hit.form.sub, sub);
+    }
+    assert.ok(parseForm(resolve(COMMANDS, ["relationship", "add", "maker"]).form, ["maker", "--from", "Wine", "--to", "Winery"]).opts.from);
+    assert.throws(() => parseForm(resolve(COMMANDS, ["property", "add", "x"]).form, ["x", "--from", "Wine"]));
+  });
+
   it("lists the subcommands when a command that needs one gets none or a wrong one", () => {
     for (const argv of [["class"], ["class", "bogus"]]) {
       assert.throws(() => resolve(COMMANDS, argv), (e) => e instanceof OkbError && /^Usage: okb class add\|set\|disjoint\|fix\|default\|restrict/.test(e.message));
@@ -79,12 +89,12 @@ describe("resolving a command line", () => {
     assert.throws(() => resolve(COMMANDS, ["nope"]), /Unknown command 'nope'/);
   });
 
-  it("rewrites property and relationship to slot, with --from and --to as --on and --range", () => {
-    assert.equal(resolve(COMMANDS, ["property", "add", "body"]).form.sub, "add");
+  it("keeps property and relationship as their own commands", () => {
     const rel = resolve(COMMANDS, ["relationship", "add", "maker", "--from", "Wine", "--to", "Winery"]);
-    assert.equal(rel.cmd.name, "slot");
-    assert.deepEqual(rel.rest, ["maker", "--on", "Wine", "--range", "Winery", "--type", "Instance"]);
-    assert.equal(resolve(COMMANDS, ["relationship", "property", "r", "p"]).cmd.name, "edgeprop");
+    assert.equal(rel.cmd.name, "relationship");
+    assert.deepEqual(rel.rest, ["maker", "--from", "Wine", "--to", "Winery"]);
+    assert.equal(resolve(COMMANDS, ["relationship", "property", "r", "p"]).form.sub, "property");
+    assert.throws(() => resolve(COMMANDS, ["relationship"]), /Usage: okb relationship add\|set\|inverse\|property/);
   });
 
   it("answers --version as the version command", () => {

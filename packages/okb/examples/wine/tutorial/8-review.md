@@ -66,16 +66,61 @@ okb cq list
 ```text
 1   Which wine characteristics should I consider when choosing a wine? [draft]
        needs: body, color, flavor, sugar, tanninLevel
+       answer: (none stored: okb cq answer 1 --query '...' --expect ...)
 2   Is Bordeaux a red or white wine? [draft]
        needs: Bordeaux, RedWine, WhiteWine
+       answer: (none stored: okb cq answer 2 --query '...' --expect ...)
 3   Does Cabernet Sauvignon go well with seafood? [draft]
        needs: Seafood, goesWellWith, grape
+       answer: (none stored: okb cq answer 3 --query '...' --expect ...)
 4   What is the best choice of wine for grilled meat? [draft]
        needs: RedMeat, goesWellWith
+       answer: (none stored: okb cq answer 4 --query '...' --expect ...)
 5   Which characteristics of a wine affect its appropriateness for a dish? [draft]
        needs: body, flavor, goesWellWith
+       answer: (none stored: okb cq answer 5 --query '...' --expect ...)
 6   Which wines does a given winery produce? [draft]
        needs: Winery, produces
+       answer: (none stored: okb cq answer 6 --query '...' --expect ...)
+```
+
+Linking says which parts answer a question. To prove they do, store the answer each question should get: a query and the names it must return. A query is one JSON object, either `find` (the instances of a class that match some slot values), `traverse` (what a slot gives for one class or instance) or `slots` (the slots a class has). Questions 3 and 4 use the same query shapes, so they're easy to compare:
+
+```bash
+okb cq answer 1 --query '{"slots":{"of":"RedWine"}}' --expect color,body,flavor,sugar,tanninLevel --includes
+okb cq answer 2 --query '{"traverse":{"from":"Bordeaux","slot":"color"}}' --expect red
+okb cq answer 3 --query '{"traverse":{"from":"Sterling Vineyards Merlot","slot":"goesWellWith"}}' --expect RedMeat
+okb cq answer 4 --query '{"find":{"class":"Wine","where":{"goesWellWith":"RedMeat"}}}' --expect "Chateau Morgon Beaujolais,Sterling Vineyards Merlot"
+okb cq answer 5 --query '{"slots":{"of":"Wine"}}' --expect goesWellWith,body,flavor --includes
+okb cq answer 6 --query '{"traverse":{"from":"Chateau Morgon","slot":"produces"}}' --expect "Chateau Morgon Beaujolais"
+okb cq check
+```
+
+```text
+Stored the expected answer on cq.an5hqz.
+The ontology answers it today.
+
+Stored the expected answer on cq.ffbmq8.
+The ontology answers it today.
+
+Stored the expected answer on cq.tmq6hs.
+The ontology answers it today.
+
+Stored the expected answer on cq.pv8gg4.
+The ontology answers it today.
+
+Stored the expected answer on cq.s7b99r.
+The ontology answers it today.
+
+Stored the expected answer on cq.4mz6a9.
+The ontology answers it today.
+
+1. Which wine characteristics should I consider when choosing a wine?: pass (body, color, flavor, goesWellWith, grape, maker, region, sugar, tanninLevel)
+2. Is Bordeaux a red or white wine?: pass (red)
+3. Does Cabernet Sauvignon go well with seafood?: pass (RedMeat)
+4. What is the best choice of wine for grilled meat?: pass (Chateau Morgon Beaujolais, Sterling Vineyards Merlot)
+5. Which characteristics of a wine affect its appropriateness for a dish?: pass (body, color, flavor, goesWellWith, grape, maker, region, sugar)
+6. Which wines does a given winery produce?: pass (Chateau Morgon Beaujolais)
 ```
 
 Then run every check, including the ones hidden until now:
@@ -109,6 +154,7 @@ Learn about any rule: okb explain <rule-id>   ·   add --why for reasons and sou
 ## Read the output
 
 - **The tips after `cq link`.** okb suggests related questions. If you ask about one wine's characteristics, you may also want them for white wines.
+- **Every question passes `okb cq check`.** It runs each stored query against the ontology and compares the names. Change the ontology so an answer breaks, say by removing the Merlot wine, and it fails and names what's missing. `okb check` runs it too, so a pull request that breaks an answer can't merge. Question 3 asks about a Cabernet, which this small ontology doesn't have, so its stored answer uses the Merlot wine instead.
 - **No errors.** An error means something is wrong. [How do I read and fix a finding?](../../../../../docs/learn/rules-and-findings.md) covers errors, warnings and hints. okb found none, so the ontology is valid.
 - **Four hints, left on purpose.** `WineRegion`, `region` and `location` aren't needed by any question. Either add a question like "Where does this wine come from?", or remove them.
 - **Two groups with no [disjoint](../../../../../docs/GLOSSARY.md#concept-disjoint) declaration.** This is worth a real conversation. A Bordeaux blend usually contains Merlot grapes. Are the classes Merlot and Bordeaux disjoint, then? It depends on whether Merlot means "varietal Merlot wine". Record your answer as a [design decision](../../../../../docs/GLOSSARY.md#concept-design-decision).
