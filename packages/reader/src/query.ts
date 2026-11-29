@@ -116,11 +116,14 @@ const hit = (ont: Ontology, id: string): NodeHit => {
   return { id, type: n.type, name: ont.label(id) };
 };
 
-/** A node's own values for a slot, else what a class fixes for it. Relationship values are node ids; the rest are literals. */
+/**
+ * A node's own values for a slot, else what a class fixes for it. Relationship values are node ids; the rest are literals.
+ * Only edges leaving a class are inherited, so reading in reverse never falls back to the class.
+ */
 function read(ont: Ontology, id: string, slotId: string, reverse: boolean): { values: unknown[]; inheritedFrom?: string } {
   const stated = (n: string) => (reverse ? flipped(ont, n, slotId) : ont.statedValues(n, slotId));
   const own = stated(id);
-  if (own.length) return { values: own };
+  if (own.length || reverse) return { values: own };
   for (const c of ont.classContext(id)) {
     if (c === id) continue;
     const vals = stated(c);
@@ -141,10 +144,11 @@ export function queryFind(ont: Ontology, q: FindQuery): NodeHit[] {
   const cls = ont.find(q.class, "Class");
   const where = Object.entries(q.where ?? {}).map(([slot, v]) => ({
     id: ont.find(slot, "Slot").id,
+    relationship: ont.rel.spec(ont.find(slot, "Slot").id) !== null,
     want: (Array.isArray(v) ? v : [v]).map((x) => String(x)),
   }));
-  const matches = (id: string, w: { id: string; want: string[] }) => {
-    const have = read(ont, id, w.id, false).values.map((v) => norm(valueName(ont, v)));
+  const matches = (id: string, w: { id: string; relationship: boolean; want: string[] }) => {
+    const have = read(ont, id, w.id, false).values.map((v) => norm(valueName(ont, v, w.relationship)));
     // "*" is "has any value".
     return w.want.every((x) => (x === "*" ? have.length > 0 : have.includes(norm(x))));
   };
@@ -155,7 +159,8 @@ export function queryFind(ont: Ontology, q: FindQuery): NodeHit[] {
   return out.sort(byName);
 }
 
-const valueName = (ont: Ontology, v: unknown): string => (typeof v === "string" && ont.get(v) ? ont.label(v) : String(v));
+/** What a stored value is called: the label of the node it points at when the slot is a relationship, else its text. */
+const valueName = (ont: Ontology, v: unknown, relationship: boolean): string => (relationship && typeof v === "string" && ont.get(v) ? ont.label(v) : String(v));
 
 /**
  * What a slot gives from one or more classes or instances. A relationship slot follows its own direction
@@ -163,7 +168,8 @@ const valueName = (ont: Ontology, v: unknown): string => (typeof v === "string" 
  * the same slot again from each node it reaches, up to 3 hops, never revisiting a node.
  */
 export function queryTraverse(ont: Ontology, q: TraverseQuery): TraverseHit[] {
-  const starts = (Array.isArray(q.from) ? q.from : [q.from]).map((f) => ont.find(f, ["Class", "Instance"]));
+  const found = (Array.isArray(q.from) ? q.from : [q.from]).map((f) => ont.find(f, ["Class", "Instance"]));
+  const starts = found.filter((s, i) => found.findIndex((o) => o.id === s.id) === i);
   const slot = ont.find(q.slot, "Slot");
   const depth = q.depth ?? 1;
   const spec = ont.rel.spec(slot.id);
@@ -178,11 +184,11 @@ export function queryTraverse(ont: Ontology, q: TraverseQuery): TraverseHit[] {
     for (const id of frontier) {
       const { values, inheritedFrom } = read(ont, id, slot.id, reverse);
       for (const v of values) {
-        const node = typeof v === "string" ? ont.get(v) : undefined;
-        const h: TraverseHit = { name: valueName(ont, v), value: v as StoredValue, from: id, depth: level };
+        const node = relationship && typeof v === "string" ? ont.get(v) : undefined;
+        const h: TraverseHit = { name: valueName(ont, v, relationship), value: v as StoredValue, from: id, depth: level };
         if (node) {
           h.id = node.id; h.type = node.type;
-          const e = spec && edgeBetween(ont, id, node.id, spec.type, spec.reverse !== reverse);
+          const e = spec && edgeBetween(ont, inheritedFrom ?? id, node.id, spec.type, spec.reverse !== reverse);
           if (e) { const p = edgeProps(e); if (Object.keys(p).length) h.edge = p; }
           if (!seen.has(node.id)) { seen.add(node.id); next.push(node.id); }
         }

@@ -125,6 +125,54 @@ describe("the MCP behaviors the layer keeps", () => {
   });
 });
 
+describe("query correctness on a small graph", () => {
+  const node = (type: string, id: string, name: string, extra: object = {}) => ({ type, id, name, ...extra });
+  const ont = Ontology.fromData(
+    [
+      node("Ontology", "ontology", "t"),
+      node("Class", "c.part", "Part"), node("Class", "c.kit", "Kit"),
+      node("Slot", "s.feeds", "feeds", { valueType: "Instance", relType: "FEEDS", edgeProperties: [{ name: "when", valueType: "String" }] }),
+      node("Slot", "s.code", "code", { valueType: "String" }),
+      node("Instance", "i.a", "A"), node("Instance", "i.b", "B"),
+      // An instance whose value for the property slot is the id of another node.
+      node("Instance", "i.coded", "Coded", { values: { "s.code": "i.a" } }),
+      node("Instance", "i.m", "M"), node("Instance", "i.lone", "Lone"),
+    ] as never,
+    [
+      { from: "c.part", type: "HAS_SLOT", to: "s.feeds" }, { from: "c.part", type: "HAS_SLOT", to: "s.code" }, { from: "s.feeds", type: "RANGE", to: "c.part" },
+      { from: "i.a", type: "INSTANCE_OF", to: "c.part" }, { from: "i.b", type: "INSTANCE_OF", to: "c.part" }, { from: "i.coded", type: "INSTANCE_OF", to: "c.part" },
+      { from: "i.m", type: "INSTANCE_OF", to: "c.kit" }, { from: "i.lone", type: "INSTANCE_OF", to: "c.kit" },
+      { from: "c.kit", type: "IS_A", to: "c.part" },
+      // Class-level value with an edge property, inherited by the Kit members; and an edge that ENTERS a class.
+      { from: "c.kit", type: "FEEDS", to: "i.b", when: "always" },
+      { from: "i.a", type: "FEEDS", to: "c.kit" },
+    ] as never,
+  );
+
+  it("direction in doesn't inherit edges that enter a class", () => {
+    assert.deepEqual(queryTraverse(ont, { from: "Lone", slot: "feeds", direction: "in" }).map((h) => h.name), [], "A feeds the Kit class, not Lone");
+    assert.deepEqual(queryTraverse(ont, { from: "Kit", slot: "feeds", direction: "in", }).map((h) => h.name), ["A"], "the class itself still has it");
+  });
+  it("an inherited link keeps the edge properties of the class's edge", () => {
+    const [h] = queryTraverse(ont, { from: "M", slot: "feeds" });
+    assert.equal(h.name, "B");
+    assert.equal(h.inheritedFrom, "c.kit");
+    assert.deepEqual(h.edge, { when: "always" });
+  });
+  it("a property value that equals a node id is text, not a node", () => {
+    const [h] = queryTraverse(ont, { from: "Coded", slot: "code" });
+    assert.equal(h.name, "i.a");
+    assert.equal(h.id, undefined);
+    assert.equal(h.type, undefined);
+    assert.deepEqual(queryFind(ont, { class: "Part", where: { code: "A" } }).map((x) => x.name), [], "matches the stored text, not the label of the node it names");
+    assert.deepEqual(queryFind(ont, { class: "Part", where: { code: "i.a" } }).map((x) => x.name), ["Coded"]);
+  });
+  it("a start listed twice gives each hit once", () => {
+    assert.deepEqual(queryTraverse(ont, { from: ["M", "M", "Lone"], slot: "feeds" }).map((h) => h.name), ["B", "B"], "M and Lone each inherit it once");
+    assert.equal(queryTraverse(ont, { from: ["A", "A"], slot: "feeds" }).length, 1);
+  });
+});
+
 describe("what the layer leaves to the MCP package", () => {
   it("has no free-text search, ranking, limits or allows filter, so those keys are refused", () => {
     for (const key of ["query", "limit", "allows", "type"]) assert.throws(() => checkQuery({ find: { class: "Wine", [key]: "x" } }), /doesn't take/);
