@@ -27,11 +27,6 @@ One entry per question. When one is settled, write a decision in [decisions/](de
 - **Why it's open:** development runs the TypeScript sources with Node's type stripping, and publishing compiles `src/` to `dist/` with `tsc`. No bundler was ever weighed ([decision 0009](decisions/0009-node-26-for-development-24-at-runtime.md)). It doesn't block 1.0 ([decision 0025](decisions/0025-bundler-after-one-point-zero.md)).
 - **Reopen when:** someone names a concrete benefit to consumers (the published packages) or to maintainers. A change must keep the `exports` map, the `bin` and the public reader API (names, types, behavior, files it reads) identical.
 
-## How do humans and programs query a KB in production?
-
-- **Why it's open:** the owner's starting point is MCP for agents and a standard API for deterministic queries, open to discussion. The reader library is the API today, and #105 rules out a query language. One option is a single set of read-only queries (`find`, `get`, `traverse`) in the reader that both the MCP server and a command call. Spike #157 recommends one read-only query layer in the reader ([decision 0034](decisions/0034-one-read-only-query-layer-in-the-reader.md), proposed).
-- **Reopen when:** the owner rejects decision 0034. If it's accepted, delete this entry.
-
 ## What does okb give an evaluation runner?
 
 - **Why it's open:** [decision 0030](decisions/0030-an-evaluation-runner-for-goal-6.md) asks that a runner can connect a model, the eval questions and the KB. One option: okb writes eval cases from competency questions with expected answers, uses the nodes a question needs as the expected retrieval, and points the runner at `@ontology-kit/mcp` serving a released KB version. The runner's case format is young, so the writer may be better as an adapter outside okb's stable surface. See #165.

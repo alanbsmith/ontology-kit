@@ -1,10 +1,10 @@
 ---
 summary: Spike #157 found three separate implementations of find and traverse. Put one small, read-only query layer in the reader package, with the three declarative query shapes competency questions already store. The MCP server formats it, and `okb query` is the human door.
-status: proposed
+status: accepted
 decided-by: owner, on a recommendation
 date: 2026-11-28
 updated: 2026-11-28
-links: ["#157", "#94", "#97", "#108", "#158", "#162", "0006-format-reader-as-a-subpath.md", "0022-one-point-zero-conditions-and-the-soak.md", "0026-road-to-one-point-zero-guardrails.md", "packages/reader/src/index.ts", "packages/okb/src/cqanswer.ts"]
+links: ["#157", "#182", "#183", "#184", "#185", "#94", "#97", "#108", "#158", "#162", "0006-format-reader-as-a-subpath.md", "0022-one-point-zero-conditions-and-the-soak.md", "0026-road-to-one-point-zero-guardrails.md", "packages/reader/src/index.ts", "packages/okb/src/cqanswer.ts"]
 ---
 
 # 0034: One read-only query layer in the reader
@@ -51,4 +51,5 @@ At 1.0 these are promised stable, under the reader's semver: the query shapes (t
 3. **`okb query`** (okb): one record in `commands/`, text and `--json` output, a snapshot test (#158's pattern), docs and the CLI cheat sheet regenerated.
 4. **#94 builds on the layer**: it should drop the private loader for the reader and use the layer for `find`, `get` and `traverse`, and its scope grows by that. Say so on #94 before it starts. Its hold-back of unverified rules needs a view of the KB the reader can serve, which wasn't checked here.
 5. **The docs** say what is stable and what isn't: FORMAT.md gets the query shapes as the library's API, and the loader guide (#162) points a program that wants answers instead of files at the layer.
-6. **Open question:** the entry on production queries in [open-questions.md](../open-questions.md) now points here. It's removed when the owner accepts this decision.
+6. **Open question closed:** the entry on production queries in open-questions.md is removed with this acceptance.
+7. **Issues:** #182 (the layer), #183 (`cq check` and `export` call it), #184 (`okb query`), #185 (docs); #94's scope grows (commented there).
