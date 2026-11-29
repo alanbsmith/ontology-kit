@@ -768,7 +768,7 @@ export class Ontology {
 }
 
 /** A node's own literal value for a slot: an instance's value, or a class's fixed value. */
-export function literalValue(n: OkbNode, slotId: string): StoredValue | undefined {
+function literalValue(n: OkbNode, slotId: string): StoredValue | undefined {
   if (n.type === "Instance" || n.type === "Rule") return n.values?.[slotId];
   if (n.type === "Class") return n.fixedValues?.[slotId];
   return undefined;

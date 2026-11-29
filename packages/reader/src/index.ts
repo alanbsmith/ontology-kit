@@ -8,7 +8,7 @@
  * source and left out of the shipped type declarations. docs/FORMAT.md lists the
  * API and says what counts as a breaking change.
  */
-export { Ontology, FORMAT, MANIFEST, findRoot, nodeLabel, nameOrText, literalValue, literalValues } from "./model.ts";
+export { Ontology, FORMAT, MANIFEST, findRoot, nodeLabel, nameOrText, literalValues } from "./model.ts";
 export { OkbError } from "./errors.ts";
 export { Relationships, isRelationship, edgeProps } from "./relationships.ts";
 export type { LinkSpec } from "./relationships.ts";
