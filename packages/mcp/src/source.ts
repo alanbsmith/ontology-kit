@@ -1,7 +1,7 @@
 // read_source: the text of a cited source document, by heading or by line range.
 // The ontology cites where things came from (document, heading, line); this lets an agent
 // open that place without the ontology holding the text itself.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import type { Ontology } from "@ontology-kit/reader";
 import { OkbMcpError } from "./errors.ts";
@@ -68,11 +68,15 @@ export function readSource(ont: Ontology, root: string, args: ReadSourceArgs, ma
   const title = displayName(src);
   const localPath = typeof bag(src).localPath === "string" ? String(bag(src).localPath) : "";
   if (!localPath) throw new OkbMcpError(`${title} has no local file to read.`);
-  // A source's path is relative to the ontology folder, and stays inside it.
+  // A source's path is relative to the ontology folder and stays inside it, symbolic links included.
+  const unavailable = new OkbMcpError(`The file for ${title} isn't available (${localPath}).`);
   const file = path.resolve(root, localPath);
-  if (path.relative(path.resolve(root), file).startsWith("..")) throw new OkbMcpError(`The file for ${title} isn't available (${localPath}).`);
-  if (!existsSync(file)) throw new OkbMcpError(`The file for ${title} isn't available (${localPath}).`);
-  const all = readFileSync(file, "utf8").split("\n");
+  if (!existsSync(file)) throw unavailable;
+  const realRoot = realpathSync(root);
+  const realFile = realpathSync(file);
+  const inside = path.relative(realRoot, realFile);
+  if (inside === "" || inside === ".." || inside.startsWith(`..${path.sep}`) || path.isAbsolute(inside)) throw unavailable;
+  const all = readFileSync(realFile, "utf8").split("\n");
   const total = all.length;
 
   const heads = headingsOf(all);

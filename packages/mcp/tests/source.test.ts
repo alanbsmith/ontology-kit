@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "node:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
@@ -126,6 +126,34 @@ test("only a cited source's own file can be read, and problems come back as erro
     // A source's path can't point outside the ontology folder.
     assert.throws(() => readSource(ont, root, { source: "Escape" }), /isn't available/);
   });
+});
+
+test("a symbolic link can't lead out of the ontology folder", () => {
+  const outside = mkdtempSync(path.join(tmpdir(), "okb-mcp-outside-"));
+  const root = mkdtempSync(path.join(tmpdir(), "okb-mcp-root-"));
+  try {
+    writeFileSync(path.join(outside, "secret.md"), "# Secret\n\nnot for the agent\n");
+    symlinkSync(path.join(outside, "secret.md"), path.join(root, "link.md"));
+    symlinkSync(outside, path.join(root, "linked-dir"));
+    writeFileSync(path.join(root, "inside.md"), "# Inside\n");
+    symlinkSync(path.join(root, "inside.md"), path.join(root, "inside-link.md"));
+    const ont = Ontology.fromData(
+      [
+        { type: "Ontology", id: "ontology", name: "T" },
+        { type: "Source", id: "src.link", title: "Link", localPath: "link.md" },
+        { type: "Source", id: "src.dir", title: "Dir", localPath: "linked-dir/secret.md" },
+        { type: "Source", id: "src.inside", title: "Inside", localPath: "inside-link.md" },
+      ] as unknown as OkbNode[],
+      [],
+    );
+    assert.throws(() => readSource(ont, root, { source: "Link" }), (e) => e instanceof OkbMcpError && /isn't available/.test(e.message) && !/not for the agent/.test(e.message));
+    assert.throws(() => readSource(ont, root, { source: "Dir" }), /isn't available/);
+    // A link that stays inside the folder is fine.
+    assert.match(readSource(ont, root, { source: "Inside" }), /Inside: 2 lines/);
+  } finally {
+    rmSync(outside, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("reads the Lumen fixture's documents", () => {
