@@ -1,4 +1,5 @@
 // Loading a KB to serve it: the reader's `Ontology`, with everything that isn't verified held back.
+import path from "node:path";
 import { Ontology, edgeProps, OkbError, type GraphEdge, type OkbNode } from "@ontology-kit/reader";
 import { OkbMcpError } from "./errors.ts";
 
@@ -62,10 +63,11 @@ export function holdBack(
 /**
  * Loads an ontology folder for serving. Unless `includeUnverified` is set, the returned ontology is a
  * view of the folder without the rules that aren't verified (see `holdBack`), so the tools never need to
- * filter and nothing can leak. `held` says how much was left out. Any okb format version the reader
+ * filter and nothing can leak. `held` says how much was left out. `root` is the resolved folder, which
+ * `createServer` needs to read the documents that sources point to. Any okb format version the reader
  * loads works, including folders still on `nodes.json` and `edges.json`.
  */
-export function loadForServing(folder: string, { includeUnverified = false }: ServingOptions = {}): { ontology: Ontology; held: HeldBack } {
+export function loadForServing(folder: string, { includeUnverified = false }: ServingOptions = {}): { ontology: Ontology; held: HeldBack; root: string } {
   let full: Ontology;
   try {
     full = Ontology.load(folder);
@@ -73,11 +75,9 @@ export function loadForServing(folder: string, { includeUnverified = false }: Se
     if (err instanceof OkbError) throw new OkbMcpError(err.message);
     throw err;
   }
-  if (includeUnverified) return { ontology: full, held: { rules: 0, links: 0 } };
+  const root = path.resolve(folder);
+  if (includeUnverified) return { ontology: full, held: { rules: 0, links: 0 }, root };
   const { nodes, edges, held } = holdBack(full.nodes, full.edges);
-  if (held.rules === 0) return { ontology: full, held };
-  const ontology = Ontology.fromData(nodes, edges, full.manifest);
-  // read_source resolves a source's `localPath` against the folder.
-  ontology.root = full.root;
-  return { ontology, held };
+  if (held.rules === 0) return { ontology: full, held, root };
+  return { ontology: Ontology.fromData(nodes, edges, full.manifest), held, root };
 }

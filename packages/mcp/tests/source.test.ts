@@ -7,8 +7,10 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { Ontology, type OkbNode } from "@ontology-kit/reader";
 import { OkbMcpError } from "../src/errors.ts";
+import { createServer } from "../src/server.ts";
 import { readSource } from "../src/source.ts";
-import { LUMEN, lumen } from "./helpers.ts";
+import { loadForServing } from "../src/serving.ts";
+import { LUMEN, okbBuiltWithUnverifiedRule } from "./helpers.ts";
 
 const DOC = [
   "---",
@@ -41,7 +43,7 @@ const DOC = [
   "The grow prop.",
 ].join("\n");
 
-function withDoc<T>(fn: (ont: Ontology) => T): T {
+function withDoc<T>(fn: (ont: Ontology, root: string) => T): T {
   const dir = mkdtempSync(path.join(tmpdir(), "okb-mcp-source-"));
   try {
     writeFileSync(path.join(dir, "widget.md"), DOC);
@@ -55,16 +57,15 @@ function withDoc<T>(fn: (ont: Ontology) => T): T {
       ] as unknown as OkbNode[],
       [],
     );
-    ont.root = dir;
-    return fn(ont);
+    return fn(ont, dir);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 }
 
 test("with no heading or lines it returns the outline, ignoring # lines inside code fences", () => {
-  withDoc((ont) => {
-    const text = readSource(ont, { source: "Widget" });
+  withDoc((ont, root) => {
+    const text = readSource(ont, root, { source: "Widget" });
     assert.match(text, /Widget: 28 lines\. Headings:/);
     assert.match(text, /Examples \(line 11\)/);
     assert.match(text, /Custom Styles \(line 20\)/);
@@ -73,14 +74,14 @@ test("with no heading or lines it returns the outline, ignoring # lines inside c
 });
 
 test("a heading returns its section up to the next heading of the same or a higher level", () => {
-  withDoc((ont) => {
-    const text = readSource(ont, { source: "Widget", heading: "Custom Styles" });
+  withDoc((ont, root) => {
+    const text = readSource(ont, root, { source: "Widget", heading: "Custom Styles" });
     assert.match(text, /^Widget, lines 20-22 \(Custom Styles\):/);
     assert.match(text, /Styles go in `cs`\./);
     assert.doesNotMatch(text, /The grow prop/);
 
     // A parent section includes its subsections.
-    const examples = readSource(ont, { source: "Widget", heading: "Examples" });
+    const examples = readSource(ont, root, { source: "Widget", heading: "Examples" });
     assert.match(examples, /lines 11-22/);
     assert.match(examples, /<Widget grow \/>/);
     assert.match(examples, /# not a heading, it is inside a code fence/);
@@ -88,48 +89,62 @@ test("a heading returns its section up to the next heading of the same or a high
 });
 
 test("a repeated heading needs a longer path, and unknown headings list the outline", () => {
-  withDoc((ont) => {
-    assert.throws(() => readSource(ont, { source: "Widget", heading: "Grow Prop" }), (e) =>
+  withDoc((ont, root) => {
+    assert.throws(() => readSource(ont, root, { source: "Widget", heading: "Grow Prop" }), (e) =>
       e instanceof OkbMcpError && /matches 2 headings/.test(e.message) && /Examples › Grow Prop \(line 13\)/.test(e.message));
-    const text = readSource(ont, { source: "Widget", heading: "Examples › Grow Prop" });
+    const text = readSource(ont, root, { source: "Widget", heading: "Examples › Grow Prop" });
     assert.match(text, /lines 13-18/);
     assert.match(text, /<Widget grow \/>/);
-    assert.match(readSource(ont, { source: "Widget", heading: "props > grow prop" }), /The grow prop\./);
-    assert.throws(() => readSource(ont, { source: "Widget", heading: "Nope" }), (e) => e instanceof OkbMcpError && /Headings:/.test(e.message));
+    assert.match(readSource(ont, root, { source: "Widget", heading: "props > grow prop" }), /The grow prop\./);
+    assert.throws(() => readSource(ont, root, { source: "Widget", heading: "Nope" }), (e) => e instanceof OkbMcpError && /Headings:/.test(e.message));
   });
 });
 
 test("a line range returns those lines, clamped to the end of the file", () => {
-  withDoc((ont) => {
-    assert.match(readSource(ont, { source: "Widget", lines: "9" }), /^Widget, lines 9-9:\n\nUse a Widget for things\.$/);
-    assert.match(readSource(ont, { source: "Widget", lines: "26-99" }), /lines 26-28:/);
-    assert.throws(() => readSource(ont, { source: "Widget", lines: "abc" }), OkbMcpError);
-    assert.throws(() => readSource(ont, { source: "Widget", lines: "400" }), /past the end/);
+  withDoc((ont, root) => {
+    assert.match(readSource(ont, root, { source: "Widget", lines: "9" }), /^Widget, lines 9-9:\n\nUse a Widget for things\.$/);
+    assert.match(readSource(ont, root, { source: "Widget", lines: "26-99" }), /lines 26-28:/);
+    assert.throws(() => readSource(ont, root, { source: "Widget", lines: "abc" }), OkbMcpError);
+    assert.throws(() => readSource(ont, root, { source: "Widget", lines: "400" }), /past the end/);
   });
 });
 
 test("long sections are cut at a line boundary with a note on how to continue", () => {
-  withDoc((ont) => {
-    const text = readSource(ont, { source: "Widget", lines: "1-28" }, 120);
+  withDoc((ont, root) => {
+    const text = readSource(ont, root, { source: "Widget", lines: "1-28" }, 120);
     assert.match(text, /\[Stopped at line \d+ of 28\. Call again with lines="\d+-28" to continue\.\]/);
     const next = /lines="(\d+)-28"/.exec(text)![1]!;
-    assert.match(readSource(ont, { source: "Widget", lines: `${next}-28` }), /The grow prop\./);
+    assert.match(readSource(ont, root, { source: "Widget", lines: `${next}-28` }), /The grow prop\./);
   });
 });
 
 test("only a cited source's own file can be read, and problems come back as errors", () => {
-  withDoc((ont) => {
-    assert.throws(() => readSource(ont, { source: "../etc/passwd" }), OkbMcpError);
-    assert.throws(() => readSource(ont, { source: "Gone" }), /isn't available/);
-    assert.throws(() => readSource(ont, { source: "NoPath" }), /no local file/);
+  withDoc((ont, root) => {
+    assert.throws(() => readSource(ont, root, { source: "../etc/passwd" }), OkbMcpError);
+    assert.throws(() => readSource(ont, root, { source: "Gone" }), /isn't available/);
+    assert.throws(() => readSource(ont, root, { source: "NoPath" }), /no local file/);
     // A source's path can't point outside the ontology folder.
-    assert.throws(() => readSource(ont, { source: "Escape" }), /isn't available/);
+    assert.throws(() => readSource(ont, root, { source: "Escape" }), /isn't available/);
   });
 });
 
 test("reads the Lumen fixture's documents", () => {
-  const text = readSource(lumen(), { source: "Button", heading: "Accessibility" });
+  const lumen = loadForServing(LUMEN).ontology;
+  const text = readSource(lumen, LUMEN, { source: "Button", heading: "Accessibility" });
   assert.match(text, /Icon-only buttons must have an accessible name\./);
+});
+
+test("reads documents through a view with rules held back, using the root loadForServing returns", () => {
+  const { dir } = okbBuiltWithUnverifiedRule();
+  const { ontology, held, root } = loadForServing(dir);
+  assert.equal(held.rules, 1, "the served view is a rebuilt, filtered copy");
+  assert.equal(root, path.resolve(dir));
+  assert.match(readSource(ontology, root, { source: "Modal", heading: "Usage" }), /^Modal, lines \d+-\d+ \(Usage\):/);
+});
+
+test("createServer refuses read_source without the folder to read from", () => {
+  assert.throws(() => createServer(loadForServing(LUMEN).ontology, { readSource: true }), /needs the ontology folder/);
+  createServer(loadForServing(LUMEN).ontology, { readSource: true, root: LUMEN });
 });
 
 test("the tool is served only with --read-source", async () => {

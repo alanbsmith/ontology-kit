@@ -62,14 +62,15 @@ function parseLines(spec: string, total: number): [number, number] {
   return [start, Math.min(end, total)];
 }
 
-export function readSource(ont: Ontology, args: ReadSourceArgs, maxChars = DEFAULT_MAX_CHARS): string {
+/** `root` is the ontology folder: a source's `localPath` is relative to it. */
+export function readSource(ont: Ontology, root: string, args: ReadSourceArgs, maxChars = DEFAULT_MAX_CHARS): string {
   const src = resolve(ont, args.source, ["Source"]);
   const title = displayName(src);
   const localPath = typeof bag(src).localPath === "string" ? String(bag(src).localPath) : "";
   if (!localPath) throw new OkbMcpError(`${title} has no local file to read.`);
   // A source's path is relative to the ontology folder, and stays inside it.
-  const file = path.resolve(ont.root, localPath);
-  if (path.relative(path.resolve(ont.root), file).startsWith("..")) throw new OkbMcpError(`The file for ${title} isn't available (${localPath}).`);
+  const file = path.resolve(root, localPath);
+  if (path.relative(path.resolve(root), file).startsWith("..")) throw new OkbMcpError(`The file for ${title} isn't available (${localPath}).`);
   if (!existsSync(file)) throw new OkbMcpError(`The file for ${title} isn't available (${localPath}).`);
   const all = readFileSync(file, "utf8").split("\n");
   const total = all.length;

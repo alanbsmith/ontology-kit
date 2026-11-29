@@ -12,6 +12,8 @@ export interface ServerOptions {
   evidence?: Evidence;
   /** Also serve `read_source`, which returns the text of a cited source document by heading or line range. Default: off. */
   readSource?: boolean;
+  /** The ontology folder, which `read_source` resolves each source's `localPath` against. Required with `readSource`; `loadForServing` returns it. */
+  root?: string;
   /**
    * Report which data this server loaded, as Eval Kit's snapshot resource: `eval-kit://snapshot`, served as
    * JSON `{"id", "version"}`. It's a resource, not a tool, so the model never sees it. Default: not served.
@@ -61,7 +63,8 @@ function evidenceWording(evidence: Evidence) {
  * Builds the server for an ontology. The ontology is served as given: to hold back rules that aren't
  * verified, load it with `loadForServing`.
  */
-export function createServer(ont: Ontology, { evidence = "full", readSource: withReadSource = false, snapshot }: ServerOptions = {}): McpServer {
+export function createServer(ont: Ontology, { evidence = "full", readSource: withReadSource = false, root, snapshot }: ServerOptions = {}): McpServer {
+  if (withReadSource && !root) throw new OkbMcpError("read_source needs the ontology folder: pass `root`, which loadForServing returns.");
   const name = String(ont.meta.name || "ontology");
   const words = evidenceWording(evidence);
   const server = new McpServer({ name: `okb-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`, version: VERSION });
@@ -165,7 +168,7 @@ export function createServer(ont: Ontology, { evidence = "full", readSource: wit
           lines: z.string().optional().describe("Line range such as \"40-72\", or one line"),
         },
       },
-      async (args) => run(() => readSource(ont, args)),
+      async (args) => run(() => readSource(ont, root!, args)),
     );
   }
 

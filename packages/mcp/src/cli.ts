@@ -79,7 +79,7 @@ try {
 } catch (err) {
   fail(err instanceof OkbMcpError ? err.message : String(err));
 }
-const { ontology, held } = loaded;
+const { ontology, held, root } = loaded;
 if (held.rules > 0) {
   // stderr, so an operator sees it in the MCP client's logs without it reaching the agent.
   console.error(
@@ -87,6 +87,6 @@ if (held.rules > 0) {
       `${held.links ? ` and ${held.links} link${held.links === 1 ? "" : "s"} they justify` : ""}. Use --include-unverified to serve them.`,
   );
 }
-await createServer(ontology, { evidence: quotes as Evidence, readSource: values["read-source"] ?? false, snapshot }).connect(
+await createServer(ontology, { evidence: quotes as Evidence, readSource: values["read-source"] ?? false, root, snapshot }).connect(
   new StdioServerTransport(),
 );

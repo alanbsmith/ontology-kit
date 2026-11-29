@@ -10,10 +10,10 @@ import { ESPRESSO, LUMEN, WINE, okb, okbBuiltWithUnverifiedRule, synthetic, synt
 
 test("loads a folder with the reader and holds nothing back when every rule is verified", () => {
   for (const folder of [LUMEN, WINE, ESPRESSO]) {
-    const { ontology, held } = loadForServing(folder);
+    const { ontology, held, root } = loadForServing(folder);
+    assert.equal(root, path.resolve(folder));
     assert.deepEqual(held, { rules: 0, links: 0 }, folder);
     assert.ok(ontology.ofType("Class").length > 0);
-    assert.equal(ontology.root, Ontology.load(folder).root, "the served view keeps the folder, so read_source can find documents");
   }
   assert.equal(loadForServing(LUMEN).ontology.ofType("Rule").length, 8);
 });

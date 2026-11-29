@@ -64,25 +64,26 @@ The package's one export lets a program start the server itself, for example an 
 import { createServer, loadForServing, SNAPSHOT_URI } from "@ontology-kit/mcp";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 
-const { ontology, held } = loadForServing("path/to/ontology-folder", { includeUnverified: false });
+const { ontology, held, root } = loadForServing("path/to/ontology-folder", { includeUnverified: false });
 console.error(`holding back ${held.rules} rules and ${held.links} links`);
 
 const server = createServer(ontology, {
   evidence: "locator", // "full" (default), "locator" or "none"
-  readSource: false, // also serve read_source
+  readSource: false, // also serve read_source, which needs root
+  root, // the folder read_source reads documents from
   snapshot: { id: "lumen-demo", version: "2026-01-01" }, // served at SNAPSHOT_URI, never as a tool
 });
 await server.connect(new StdioServerTransport());
 ```
 
-| Export                                                    | What it is                                                                                                                                                          |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `loadForServing(folder, options?)`                        | Loads a folder with the reader and, unless `includeUnverified` is set, returns a view without the unverified rules. Returns `{ ontology, held: { rules, links } }`. |
-| `createServer(ontology, options?)`                        | Builds the `McpServer` for the reader's `Ontology`. It serves the ontology as given, so pass the one `loadForServing` returned to keep unverified rules out.        |
-| `SNAPSHOT_URI`                                            | `eval-kit://snapshot`, the resource that reports the `snapshot` option as JSON `{"id", "version"}`.                                                                 |
-| `EVIDENCE_MODES`, `Evidence`                              | The three modes, and their type.                                                                                                                                    |
-| `ServerOptions`, `Snapshot`, `HeldBack`, `ServingOptions` | The option and result types.                                                                                                                                        |
-| `OkbMcpError`                                             | The error for a bad folder or an unknown name. Tool calls return it to the agent as a tool error.                                                                   |
+| Export                                                    | What it is                                                                                                                                                                |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `loadForServing(folder, options?)`                        | Loads a folder with the reader and, unless `includeUnverified` is set, returns a view without the unverified rules. Returns `{ ontology, held: { rules, links }, root }`. |
+| `createServer(ontology, options?)`                        | Builds the `McpServer` for the reader's `Ontology`. It serves the ontology as given, so pass the one `loadForServing` returned to keep unverified rules out.              |
+| `SNAPSHOT_URI`                                            | `eval-kit://snapshot`, the resource that reports the `snapshot` option as JSON `{"id", "version"}`.                                                                       |
+| `EVIDENCE_MODES`, `Evidence`                              | The three modes, and their type.                                                                                                                                          |
+| `ServerOptions`, `Snapshot`, `HeldBack`, `ServingOptions` | The option and result types.                                                                                                                                              |
+| `OkbMcpError`                                             | The error for a bad folder or an unknown name. Tool calls return it to the agent as a tool error.                                                                         |
 
 ## Development
 
