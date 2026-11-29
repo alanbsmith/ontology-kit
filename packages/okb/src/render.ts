@@ -608,6 +608,10 @@ export function renderDiagramWritten(out: string): string {
   return `Wrote ${out}. Open it in GitHub, VS Code (Markdown preview), or mermaid.live.`;
 }
 
+export function renderChangeSetWritten(out: string, s: { nodesAdded: number; nodesChanged: number; nodesRemoved: number; relationshipsAdded: number; relationshipsChanged: number; relationshipsRemoved: number }): string[] {
+  return [`Wrote ${out}: a change set (cypher). Nodes: ${s.nodesAdded} added, ${s.nodesChanged} changed, ${s.nodesRemoved} removed. Relationships: ${s.relationshipsAdded} added, ${s.relationshipsChanged} changed, ${s.relationshipsRemoved} removed.`];
+}
+
 export function renderExportWritten(out: string, g: { nodes: unknown[]; relationships: unknown[]; notes: string[] }, fmt: string, files?: string[]): string[] {
   const where = files ? `${out}/ (${files.join(", ")})` : out;
   return [`Wrote ${where}: ${g.nodes.length} nodes, ${g.relationships.length} relationships (${fmt}).`, ...g.notes.map((n) => c.dim("  " + n))];

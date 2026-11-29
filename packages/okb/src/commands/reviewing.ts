@@ -3,7 +3,7 @@ import { type Command, opt } from "../command-table.ts";
 import { type DesignDecisionNode } from "@ontology-kit/reader";
 import * as ops from "../ops.ts";
 import { buildReview } from "../review.ts";
-import { mermaid, renderDecisions, renderDiagramWritten, renderExportWritten, renderReview, renderWrote } from "../render.ts";
+import { mermaid, renderDecisions, renderChangeSetWritten, renderDiagramWritten, renderExportWritten, renderReview, renderWrote } from "../render.ts";
 import { docs, exportOntology, reviewData } from "../workflows.ts";
 
 const { str, strs, bool } = opt;
@@ -107,24 +107,28 @@ export const reviewing: Command[] = [
     forms: [
       {
         description: "Prints the export, or writes it to a file.",
-        examples: ["okb export --format cypher --out wine.cypher", "okb export --format neo4j-csv --out wine-neo4j"],
+        examples: ["okb export --format cypher --out wine.cypher", "okb export --format neo4j-csv --out wine-neo4j", "okb export --format cypher --since 1.0.0 --out wine-1.1.0.cypher"],
         args: [
           ["--format", "json, cypher, neo4j-csv or neptune-csv", "The output format. Defaults to json. The two CSV formats are bulk-loader files (`neo4j-admin database import`, Neptune bulk loader) and write several files into the folder --out names."],
           ["--out", "path", "Write to this file instead of printing. For neo4j-csv and neptune-csv it is a folder, which is required."],
           ["--style", "batched or simple", "For cypher: batched (default) is a constraint plus UNWIND/MERGE batches you can load again; simple is one readable CREATE per node and edge, for an empty database."],
+          ["--since", "release or git ref", "For cypher: write a change set instead of a full load. It moves a database loaded from that earlier release to this folder's release: MERGE for what was added or changed, removed properties, DETACH DELETE for removed nodes and deletes for removed relationships, behind a guard that stops before changing anything unless the database's (:OkbRelease) node holds that version. The folder must be at its latest release (`okb release`). Use the same flags as the full export."],
           ["--with-schema", "flag", "Include classes and slots, not only instances."],
           ["--no-inherited", "flag", "Leave out values an instance inherits from its class."],
           ["--no-rules", "flag", "Leave out extracted rules."],
           ["--include-unverified", "flag", "Include rules and quotes that haven't been verified."],
         ],
-        options: { format: str, out: str, style: str, "with-schema": bool, "no-inherited": bool, "no-rules": bool, "include-unverified": bool },
+        options: { format: str, out: str, style: str, since: str, "with-schema": bool, "no-inherited": bool, "no-rules": bool, "include-unverified": bool },
         cheat: { example: "okb export --format cypher --out wine.cypher", description: "Export for a graph database" },
         run: (ctx) => {
           const o = ctx.opts;
-          const { fmt, graph, text, files } = exportOntology(ctx.load(), { format: o.format, out: o.out, style: o.style, schema: o["with-schema"], noInherited: o["no-inherited"], noRules: o["no-rules"], includeUnverified: o["include-unverified"] });
+          const { fmt, graph, text, files, changes } = exportOntology(ctx.load(), { format: o.format, out: o.out, style: o.style, since: o.since, schema: o["with-schema"], noInherited: o["no-inherited"], noRules: o["no-rules"], includeUnverified: o["include-unverified"] });
           if (o.out && files) {
             for (const [name, body] of Object.entries(files)) ctx.write(`${o.out}/${name}`, body);
             ctx.print(renderExportWritten(o.out, graph, fmt, Object.keys(files)));
+          } else if (o.out && changes) {
+            ctx.write(o.out, text);
+            ctx.print(renderChangeSetWritten(o.out, changes));
           } else if (o.out) {
             ctx.write(o.out, text);
             ctx.print(renderExportWritten(o.out, graph, fmt));

@@ -796,6 +796,7 @@ Writes the ontology as JSON, as openCypher, or as CSV files for the Neo4j and Ne
 ```bash
 $ okb export --format cypher --out wine.cypher
 $ okb export --format neo4j-csv --out wine-neo4j
+$ okb export --format cypher --since 1.0.0 --out wine-1.1.0.cypher
 ```
 
 #### Arguments
@@ -805,6 +806,7 @@ $ okb export --format neo4j-csv --out wine-neo4j
 | `--format` | json, cypher, neo4j-csv or neptune-csv | The output format. Defaults to json. The two CSV formats are bulk-loader files (`neo4j-admin database import`, Neptune bulk loader) and write several files into the folder --out names. |
 | `--out` | path | Write to this file instead of printing. For neo4j-csv and neptune-csv it is a folder, which is required. |
 | `--style` | batched or simple | For cypher: batched (default) is a constraint plus UNWIND/MERGE batches you can load again; simple is one readable CREATE per node and edge, for an empty database. |
+| `--since` | release or git ref | For cypher: write a change set instead of a full load. It moves a database loaded from that earlier release to this folder's release: MERGE for what was added or changed, removed properties, DETACH DELETE for removed nodes and deletes for removed relationships, behind a guard that stops before changing anything unless the database's (:OkbRelease) node holds that version. The folder must be at its latest release (`okb release`). Use the same flags as the full export. |
 | `--with-schema` | flag | Include classes and slots, not only instances. |
 | `--no-inherited` | flag | Leave out values an instance inherits from its class. |
 | `--no-rules` | flag | Leave out extracted rules. |

@@ -140,6 +140,37 @@ The Neptune files were checked against Amazon's documented header names and type
 - **Repeated relationships merge**, as in the Cypher script: two with the same type and ends load once, and the last one's properties win.
 - **Fewer properties than columns is fine.** Each file's header is the union of the properties its rows use, so a node that lacks one leaves the field empty.
 
+## Update a database between releases
+
+Reloading everything works, but it drops nothing you deleted and it overwrites what other systems attached to your nodes. When your KB has [numbered releases](maintaining.md#cut-a-release), okb can write only what changed. A **change set** is an openCypher script that takes a database loaded from release A to release B.
+
+```bash
+okb export --format cypher --since 1.0.0 --out wine-1.1.0.cypher
+cypher-shell -f wine-1.1.0.cypher
+```
+
+`--since` takes a release in `releases/` (`1.0.0`), a folder, or a git ref (`v1.0.0`) of a commit made by `okb release`. The folder you run it in must be at its latest release, so the script's end version is true: run `okb release` first. Use the same flags (`--with-schema`, `--no-inherited` and so on) as the full export you loaded. The script's header repeats them.
+
+The script runs in an order that is safe to stop and run again:
+
+1. **Guard.** It checks that the database's `(:OkbRelease)` node holds the starting version and fails before anything changes if not (a database at another version, or one that never had the node).
+2. Deletes removed relationships, then removes removed nodes with `DETACH DELETE`.
+3. `REMOVE`s properties and labels that a changed node no longer has.
+4. `MERGE`s added and changed nodes and relationships with `SET +=`, so properties other systems added to a node stay.
+5. Moves the `(:OkbRelease)` version to the new release. This is last, so a run that failed half-way still passes the guard when you run it again, and a run that finished is refused if you run it twice.
+
+The guard is `RETURN 1 / 0` in disguise, so a wrong version shows up as a `/ by zero` error from `cypher-shell` (which stops at the first error by default). The comment above the statement says what it means. `DETACH DELETE` also removes any relationships other systems attached to a removed node.
+
+### Which version the database holds
+
+Every full Cypher export of a released KB ends with `MERGE (r:OkbRelease {ontology: "..."}) SET r.version = "..."`, so a database you load from it is already guarded. A KB with no release has no such statement. The CSV bulk loaders can't run it, so after a bulk load record the version yourself, once:
+
+```cypher
+MERGE (r:OkbRelease {ontology: "Wine and Food"}) SET r.version = "1.0.0";
+```
+
+The change set compares what the _export_ holds for each release, not the okb files, so a change to an inherited value or a rule's verification shows up in it too. It was checked against a real Neo4j 2026.07.1: a database loaded from 1.0.0 and then updated has the same nodes, labels, properties and relationships as one loaded from 1.1.0, and a run against the wrong version stops without changing anything. It was not run on Neptune or Memgraph.
+
 ## The export format
 
 The export format is `okb-export/2`. Version 1 had no rules, so every node in it was an instance.
