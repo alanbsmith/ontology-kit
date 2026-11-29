@@ -103,6 +103,17 @@ describe("alpha versions", () => {
     assert.throws(() => alphaVersion(root), /No stable v\* tag/);
   });
 
+  it("refuses a shallow clone, whose count would be too low", () => {
+    const root = repo();
+    commit(root, "one");
+    git(root, "tag", "-a", "v0.2.0", "-m", "v0.2.0");
+    commit(root, "two");
+    commit(root, "three");
+    const clone = mkdtempSync(join(tmpdir(), "okb-alpha-shallow-"));
+    git(clone, "clone", "-q", "--depth", "1", `file://${root}`, "work");
+    assert.throws(() => alphaVersion(join(clone, "work")), /shallow clone/);
+  });
+
   it("writes one version into all three package.json files and keeps the rest", () => {
     const root = mkdtempSync(join(tmpdir(), "okb-alpha-test-"));
     const names = ["@ontology-kit/reader", "@ontology-kit/okb", "ontology-kit"];

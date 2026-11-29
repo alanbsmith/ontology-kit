@@ -107,7 +107,7 @@ export function nextMinor(version: string): string {
 /**
  * The version an alpha build of HEAD publishes as, computed at publish time and never committed (a forward merge of a
  * stable release commit would conflict in the three package.json files if it were): the next minor after the newest
- * stable tag reachable from HEAD, then `-alpha.N`, N being the total number of commits reachable from HEAD.
+ * stable tag reachable from HEAD, then `-alpha.N`.
  *
  * N is the number of commits since the `vX.Y.0` tag of the newest stable minor (`v0.2.0` while `v0.2.1` is the newest
  * stable tag), so `alpha.11` is 11 commits past that release. The baseline is the minor's `.0` tag, not the newest tag,
@@ -117,9 +117,16 @@ export function nextMinor(version: string): string {
  * under semver (`alpha.10` after `alpha.9`). It can't be zero-padded: semver forbids leading zeros in a numeric
  * identifier, so `alpha.011` is not a valid version and npm rejects it. The version sorts below the stable release it
  * leads up to.
+ *
+ * It refuses a shallow clone: the count would be too low and could equal an alpha already on npm. (The release workflow
+ * checks out with `fetch-depth: 0`.) `nextMinor` is a pre-1.0 rule; after 1.0 a breaking change needs a major, so
+ * revisit this when 1.0 ships.
  */
 export function alphaVersion(cwd = ROOT): string {
   const git = (args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+  if (git(["rev-parse", "--is-shallow-repository"]) === "true") {
+    throw new Error("This is a shallow clone, so the alpha number would be too low and could repeat one already published. Fetch the full history (fetch-depth: 0).");
+  }
   let tag: string;
   try {
     tag = git(["describe", "--tags", "--abbrev=0", "--match", "v*", "--exclude", "v*-*", "HEAD"]);
