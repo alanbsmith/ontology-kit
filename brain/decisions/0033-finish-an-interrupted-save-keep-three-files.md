@@ -63,3 +63,10 @@ Prototypes, none shipped:
 3. **Say how to read a KB from another program** (docs, and part of the loader guide in #162): take the lock, as `Ontology.load` does, and treat a marker as a save in flight. Don't suggest rereading until nothing changed: a writer that stops between two renames, or one older than the marker, leaves a mix that two rereads can both accept.
 
 The lock from #142 stays: it stops two commands overwriting each other, which no layout changes. A merge that deletes a node on one branch and adds an edge to it on another still produces a dangling edge, which `struct-well-formed` already reports.
+
+**Built in #186.** Four details the design above didn't settle:
+
+- **Flush: yes.** The three temp files, the marker and the folder are flushed before the renames, and the folder again after them. On a Mac a save of the 108-node espresso KB goes from 0.8 ms to 18 ms, and a 10k-node save from 19 ms to 35 ms; the full test run takes about 8% longer. Node's fsync on macOS reaches the drive's cache, not the platter, so it buys less there than on Linux. A power loss can still lose the last save.
+- **Order check.** The roll-forward requires that the temp files left over are a tail of the rename order (nodes, edges, `okb.json`), because a crash can't leave anything else. Any other state (a temp file deleted by hand) stops with an `OkbError` that lists what is on disk and changes nothing.
+- **Stray marker on save.** `writeGraph` finishes a stray marker before it writes new temp files, so new temp files are never renamed over a save it doesn't know about.
+- **Read-only folders.** A folder that holds a marker can't be loaded where it can't be written, because finishing the save needs the lock. The error says to run an okb command where the folder is writable. A marker is git-ignored, so a clone doesn't carry one.
