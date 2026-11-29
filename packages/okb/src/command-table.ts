@@ -47,7 +47,6 @@ export interface Ctx {
   mutateAsync(fn: (ont: Ontology) => Promise<Notes>): Promise<void>;
   /** Hold the folder's lock while `fn` runs; `fn` saves what it changed. */
   edit<T>(fn: (ont: Ontology) => T): T;
-  editAsync<T>(fn: (ont: Ontology) => Promise<T>): Promise<T>;
   /** The ontology folder as given by `-C` (default `.`). */
   readonly dir: string;
   /** Print `data` as JSON under --json, otherwise the lines the printer builds. Nothing prints for no lines. */

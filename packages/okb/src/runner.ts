@@ -20,10 +20,21 @@ function makeCtx(commands: readonly Command[], opts: Record<string, any>, args: 
   };
   const say = (notes: Notes) => print(formatNotes(notes));
   const edit = <T>(fn: (ont: Ontology) => T): T => Ontology.edit(dir, fn);
+  const json = globals.json ?? !!opts.json;
+  /** One clock read, save and print around `fn`, which may be async (`Ontology.edit` takes either). */
+  const mutateWith = (fn: (ont: Ontology) => Notes | Promise<Notes>) =>
+    edit((ont) => {
+      const finish = (notes: Notes) => {
+        ont.save();
+        say(notes);
+      };
+      const notes = ont.tick(() => fn(ont));
+      return notes instanceof Promise ? notes.then(finish) : finish(notes);
+    });
   return {
     opts,
     args,
-    json: globals.json ?? !!opts.json,
+    json,
     commands,
     dir,
     int(name) {
@@ -34,30 +45,21 @@ function makeCtx(commands: readonly Command[], opts: Record<string, any>, args: 
     },
     load: () => Ontology.load(dir),
     edit,
-    editAsync: (fn) => Ontology.edit(dir, fn),
     mutate(fn) {
-      edit((ont) => {
-        const notes = ont.tick(() => fn(ont));
-        ont.save();
-        say(notes);
-      });
+      mutateWith(fn);
     },
     async mutateAsync(fn) {
-      await Ontology.edit(dir, async (ont) => {
-        const notes = await ont.tick(() => fn(ont));
-        ont.save();
-        say(notes);
-      });
+      await mutateWith(fn);
     },
     emit(data, build) {
-      if (globals.json ?? opts.json) console.log(JSON.stringify(data(), null, 2));
+      if (json) console.log(JSON.stringify(data(), null, 2));
       else {
         const out = lines(build());
         if (out.length) print(out);
       }
     },
     emitRaw(data, text) {
-      if (globals.json ?? opts.json) console.log(JSON.stringify(data(), null, 2));
+      if (json) console.log(JSON.stringify(data(), null, 2));
       else process.stdout.write(text());
     },
     say,
