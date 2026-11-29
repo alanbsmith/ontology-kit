@@ -231,7 +231,7 @@ Dependabot PRs have no template and aren't checked; the changelog files them und
 
 ### What the versions mean
 
-Two version numbers exist, and `okb version` prints both: `okb 0.1.0 · meta-KB 2.6.3`.
+Two version numbers exist, and `okb version` prints both: `okb 0.1.0 · meta-KB 2.8.0`.
 
 - **The package version** is semver over everything a user or another tool depends on: the CLI (command and flag names, exit codes and the `--json` output), the file format (`okb-lpg/3`, and reading older formats), and the `@ontology-kit/reader` exports (so the reader package's semver is the format API's contract). `@ontology-kit/reader`, `@ontology-kit/okb` and the unscoped `ontology-kit` wrapper always release together at the same version. `okb version` reads it from `package.json`.
 - **The meta-KB version** covers the method and the rules (`VERSION` in `packages/okb/meta-kb/build.ts`). Each ontology's `okb.json` records the one it started with. [Changing rules](#changing-rules) says when to bump it.
@@ -249,12 +249,13 @@ New or tightened rules are not breaking by themselves, even when a rule's severi
 
 ### What 0.x means
 
-Versions before 1.0 promise nothing: any release may change the CLI, the file format or the format API, and the changelog says what did. The first release is 0.1.0 so that nobody reads it as stable. 1.0 means the CLI, the file format and the format API are stable under the rules above. Before 1.0:
+Versions before 1.0 promise nothing: any release may change the CLI, the file format or the format API, and the changelog says what did. The first release is 0.1.0 so that nobody reads it as stable. 1.0 means the CLI, the file format and the format API are stable under the rules above. Three conditions block 1.0:
 
-- The command and flag names, exit codes and `--json` shapes have been used for a while without renames, and the docs and skills describe all of them.
-- The file format has a documented upgrade path, and the `okb-lpg/3` files in the wild load without changes.
-- `@ontology-kit/reader` has been used by a real outside tool (the okb-mcp server is the candidate) without needing breaking changes.
-- Releases have gone out through the workflow below, with trusted publishing and provenance, a few times without manual fixes.
+- **A stable CLI.** Two minor releases in a row (the soak) with no breaking change to command or flag names, exit codes or `--json` shapes, and the docs and skills describing all of them. The soak starts after the last feature milestone.
+- **A format upgrade path.** The upgrade path is documented, and the `okb-lpg/3` files in the wild load without changes.
+- **An outside tool on the reader.** `@ontology-kit/mcp`, or another tool, depends only on the published `@ontology-kit/reader` exports and needs no breaking reader change. An independent outside user is welcome but not required.
+
+Releases that go out cleanly through the workflow below are not a separate condition; the soak releases will be clean ones anyway. A prerelease, such as a release candidate, can ship at any time before 1.0 (see [Alpha releases](#alpha-releases)).
 
 ### The changelog
 
@@ -279,6 +280,17 @@ git push origin v0.1.0
 
 The tag must be `v` plus the version. The release workflow (`.github/workflows/release.yml`) then checks that the tag, all three versions and the changelog entry agree and that the tag is on `main`; runs the whole CI workflow; builds and packs the three packages in a job with no publish rights; publishes `@ontology-kit/reader`, then `@ontology-kit/okb`, then `ontology-kit` to npm from those tarballs, in that order because each depends on the one before, in the only job that holds the identity token and checks out no code; and creates the GitHub release with the changelog entry as its notes, in a last job that is the only one with write access to the repository. A run that is repeated skips a version already on npm, so it can finish a release that stopped halfway. To try everything except the publish, run the workflow by hand from the Actions tab with `dry-run` on (the default). A dry run ends with `npm publish --dry-run` on the tarballs, needs no `release` environment, and doesn't exercise the token exchange.
 
+### Alpha releases
+
+Feature and milestone work lands on a long-lived `prerelease/alpha` branch, and every push to it publishes an alpha build, so people can try changes before a stable release. `main` stays what the last stable release shipped.
+
+- **Publishing.** A push to `prerelease/alpha` runs the same release workflow as a tag, with three differences: it needs no changelog entry and no tag on `main`; it publishes `X.Y.0-alpha.N` under the `alpha` dist-tag, never `latest`, with provenance; and it creates no GitHub release and no tag, so npm and its provenance record are the only trace of an alpha. The `@ontology-kit/okb@alpha` dist-tag points at the newest one. Before publishing, the pack job runs the packaging tests (`packages/okb/tests/package.test.ts`) at the alpha version, which pack all three packages, install them and run `okb`. The three packages share the alpha version, as they do a stable one.
+- **The version is never committed.** `node scripts/release.ts alpha-version` computes it: the next minor after the newest stable tag reachable from the branch (`0.2.0` leads to `0.3.0`; before 1.0 a minor is where breaking changes go), then `-alpha.N`, where N is the number of commits since that minor's `.0` release (`git rev-list --count vX.Y.0..HEAD`: `v0.3.0` even while `v0.3.1` is the newest stable tag, or the newest stable tag itself if the `.0` tag isn't an ancestor). N is not zero-padded, because semver forbids leading zeros in a numeric identifier (`alpha.011` is not a valid version), and `alpha.10` still sorts after `alpha.9`. The baseline is the minor's `.0` tag rather than the newest tag, so a forward merge that brings in a newer stable patch tag doesn't restart the count, and no two commits share a version. The command refuses a shallow clone, whose count would be too low. After 1.0 a breaking change needs a major, not a minor, so the next-minor rule needs revisiting then. The pack job writes it into the three `package.json` files in its own working copy only. `package.json` on the branch keeps the last stable version, so a forward merge of a stable release commit never conflicts there. Run the command to see the next alpha's number. An alpha sorts below the stable release it leads to, so `0.3.0-alpha.12` is older than `0.3.0`.
+- **Forward merges.** Every push to `main` runs `.github/workflows/forward-merge.yml`, which merges `main` into `prerelease/alpha` with a merge commit. If the merge conflicts, it pushes a `forward-merge/main-<sha>` branch and opens a pull request into `prerelease/alpha` for you to resolve (merge `prerelease/alpha` into that branch, fix the conflicts, then merge the pull request). Only one such pull request is open at a time: while it is, a later conflicting push to `main` comments on it instead of opening another, and after you merge it you run the workflow by hand (Actions, Forward-merge main into prerelease/alpha) to bring in the newer `main`. The workflow skips a push to `main` that only merges `prerelease/alpha` back (the same files), since merging it would publish an identical alpha. A merge that fails without a conflict, or a push that fails three times, fails the run instead of opening a pull request. Use **merge commits only**, never squash or rebase, for `main` into alpha and alpha into `main`: a squash makes the branches diverge, and the same changes conflict again at the next sync.
+- **A stable release from alpha.** Open a pull request from `prerelease/alpha` into `main` and merge it with a merge commit, then [cut the release](#cutting-a-release) as usual. `scripts/changelog.ts` walks every commit in the range since the previous stable tag and lists each PR once by number, so the entry covers everything that landed on alpha (alpha tags are ignored when it looks for the previous release). GitHub ties a commit to the pull request that carries it, so the pull request from alpha into `main` comes back for every commit; the script drops it when other pull requests merged into alpha, and lists those instead. Stable releases are all-or-nothing: a single feature can't ship without everything on alpha. A fix for a released bug goes to `main` first, and the forward merge brings it to alpha.
+
+The first alpha needs setup on GitHub first: see steps 4 and 6 of [One-time npm setup](#one-time-npm-setup).
+
 ### One-time npm setup
 
 The workflow holds no npm token. It publishes with [trusted publishing](https://docs.npmjs.com/trusted-publishers): npm accepts a short-lived identity token that GitHub issues for the exact repository, workflow file and environment you configured, and records provenance for each version. This needs npm 11.5.1 or newer, which the workflow checks. It runs `npm publish` on the packed tarballs: `pnpm pack` rewrites the `workspace:*` dependencies (the wrapper's on okb, okb's on the reader package) to the real version, and applies the reader package's `publishConfig.exports`, and `npm publish` is the client npm documents for the token exchange. Publish only the tarballs: a package folder's `package.json` still has the `workspace:*` ranges and, in the reader package, source `exports`, so each package's `prepublishOnly` script refuses a folder publish.
@@ -301,12 +313,15 @@ npm can configure a trusted publisher only for a package that already exists, so
    ```
 
 3. For each package (`@ontology-kit/reader`, `@ontology-kit/okb`, then `ontology-kit`), on npmjs.com open **Settings → Trusted Publisher → GitHub Actions** and enter repository owner `alanbsmith`, repository `ontology-kit`, workflow filename `release.yml` and environment `release`, and tick **Allow `npm publish`** under Allowed actions. Leave **Allow `npm dist-tag`** off: the workflow sets its tag as part of the publish. Without the first box, npm only accepts `npm stage publish` from the workflow, and the publish step is rejected. The `npm trust github <package> --file release.yml --repo alanbsmith/ontology-kit --env release --allow-publish` command does the same. The fields are case-sensitive and npm doesn't check them when you save, so a typo shows up as a failed publish. npm expires a trusted publisher that has not completed a successful publish within 2 days of being created, and it can't be edited then. Do this step last: merge the release change, run the workflow by hand with `dry-run` on, then add the trusted publishers, then push the tag the same day.
-4. On GitHub, protect the release path before the first tag. This is required, not optional: npm's trusted publisher names the repository, the workflow file and the environment, and does not check the branch or tag. Without protection, anyone who can push a branch could edit `release.yml` there, run it by hand, and publish with valid provenance. Under **Settings → Environments**, create `release` before the first tag (a real run would otherwise create it with no protection), set **Deployment branches and tags** to the tag pattern `v*`, and add yourself as a required reviewer if you want to approve each publish. Then, under **Settings → Rules**, add a tag rule on `v*` that restricts who can create such tags, and turn on the branch rule for `main`. With the GitHub CLI, the environment part is:
+4. On GitHub, protect the release path before the first tag. This is required, not optional: npm's trusted publisher names the repository, the workflow file and the environment, and does not check the branch or tag. Without protection, anyone who can push a branch could edit `release.yml` there, run it by hand, and publish with valid provenance. Under **Settings → Environments**, create `release` before the first tag (a real run would otherwise create it with no protection), set **Deployment branches and tags** to the tag pattern `v*` (and, for [alpha releases](#alpha-releases), the branch `prerelease/alpha`), and add yourself as a required reviewer if you want to approve each publish. Then, under **Settings → Rules**, add a tag rule on `v*` that restricts who can create such tags, and turn on the branch rule for `main`. With the GitHub CLI, the environment part is:
 
    ```bash
    gh api -X PUT repos/alanbsmith/ontology-kit/environments/release --input - <<< '{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}'
    gh api -X POST repos/alanbsmith/ontology-kit/environments/release/deployment-branch-policies -f name='v*' -f type=tag
+   gh api -X POST repos/alanbsmith/ontology-kit/environments/release/deployment-branch-policies -f name='prerelease/alpha' -f type=branch
    ```
+
+   The `release` environment's allowed refs are the real guard for alphas too, since the trusted publisher doesn't check the branch. The `prerelease/alpha` branch needs its own branch rule under **Settings → Rules** (required pull requests and status checks, no force pushes, no deletion), or anyone who can push to it can publish. The forward-merge workflow pushes to that branch, so it needs a repository secret `FORWARD_MERGE_TOKEN`: a GitHub App token or fine-grained PAT with contents and pull-requests write access, on that rule's bypass list. The default `GITHUB_TOKEN` can't do this, because its pushes start no other workflow, so the merge would get no CI and no alpha release.
 
 5. After the first release has published, on each package's **Settings → Publishing access**, choose "Require two-factor authentication and disallow tokens". Trusted publishing keeps working.
 
@@ -358,3 +373,14 @@ node .claude/skills/okb-docs-drift/scripts/check-docs.ts # docs and skills still
 ```
 
 `pnpm test` regenerates tracked files (`packages/okb/meta-kb/data/*.json` and everything in `packages/okb/examples/wine/` except `tutorial-src/`). A diff in `packages/okb/examples/wine/` after a refactor means CLI output changed, so check it. Make one commit per change, and keep refactors apart from behavior changes.
+
+### Snapshot tests for `--json`
+
+`packages/okb/tests/json-snapshots.test.ts` runs every command that prints JSON against a copy of the espresso example and compares the output with a file in `packages/okb/tests/snapshots/`, so a renamed or dropped field fails a test instead of breaking a tool that parses it. Paths and the okb version are replaced with placeholders, and dates come from `SOURCE_DATE_EPOCH`. If you change a shape on purpose, rewrite the snapshots and review the diff before you commit:
+
+```bash
+UPDATE_SNAPSHOTS=1 pnpm test
+git diff packages/okb/tests/snapshots
+```
+
+A command that prints JSON and has no case in the test fails a coverage check. Add a case to `CASES` in the test and run the command above to write its snapshot.

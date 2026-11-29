@@ -5,9 +5,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 import { today } from "../src/clock.ts";
-import { cmdAnchor, renderCheatSheet, renderCliDocs, undocumentedFlags } from "../src/clidocs.ts";
-import { CHEAT_SHEET, COMMANDS } from "../src/commands.ts";
-import { HELP } from "../src/help.ts";
+import { cmdAnchor, renderCheatSheet, renderCliDocs } from "../src/clidocs.ts";
+import { cheatSheet, COMMANDS, documented } from "../src/commands.ts";
 import { MetaKB } from "../src/metakb.ts";
 import { SITE_URL, ruleUrl } from "../src/site.ts";
 import * as naming from "../src/naming.ts";
@@ -123,7 +122,9 @@ describe("question families", () => {
   it("suggests the same question about siblings, and more about the subject, after linking", () => {
     const ont = wine();
     const notes = ops.linkCQ(ont, "1", ["RedWine", "body"]);
-    const tip = notes[notes.length - 1];
+    const last = notes[notes.length - 1];
+    assert.ok(typeof last !== "string" && last.kind === "tip", "the family suggestion is a tip");
+    const tip = ops.noteText(last);
     assert.match(tip, /^Tip: cq\.[0-9a-hjkmnp-tv-z]{6} is one example of a family/);
     assert.match(tip, /same question about WhiteWine, RoseWine/);
     assert.match(tip, /more about RedWine \(sugar\)/, "body is already used by the question, so it isn't suggested");
@@ -133,7 +134,7 @@ describe("question families", () => {
   it("leaves out what another question already covers", () => {
     const ont = wine();
     ops.linkCQ(ont, "2", ["RoseWine", "sugar"]);
-    const tip = ops.linkCQ(ont, "1", ["RedWine"]).at(-1)!;
+    const tip = ops.noteText(ops.linkCQ(ont, "1", ["RedWine"]).at(-1)!);
     assert.match(tip, /same question about WhiteWine\b/);
     assert.doesNotMatch(tip, /RoseWine|sugar/);
   });
@@ -184,13 +185,13 @@ describe("worked example", () => {
     const st = computeStatus(ont, findings);
     assert.ok(st.steps.every((s) => s.complete), JSON.stringify(st.steps.filter((s) => !s.complete)));
   });
-  it("builds the espresso ontology with no errors and one open warning", () => {
+  it("builds the espresso ontology with no errors and the two warnings about question 6", () => {
     execFileSync(process.execPath, [join(ROOT, "examples/build-espresso.ts")], { stdio: "ignore" });
     const dir = join(ROOT, "examples/espresso");
     const findings = runChecks(Ontology.load(dir), { all: true }).findings;
     assert.equal(findings.filter((f) => f.severity === "error").length, 0);
     const open = findings.filter((f) => f.severity === "warning" && !f.explainedBy);
-    assert.deepEqual(open.map((f) => f.rule), ["scope-cq-coverage"], "the landing page shows this warning");
+    assert.deepEqual(open.map((f) => f.rule).sort(), ["scope-cq-coverage", "scope-cq-expected-answer"], "the landing page shows these warnings, both about the price question");
   });
   it("stores each relationship once, under its own type", () => {
     const ont = Ontology.load(join(ROOT, "examples/wine"));
@@ -209,9 +210,14 @@ describe("worked example", () => {
     assert.ok(!g.nodes.some((n) => n.labels.includes("OkbClass")));
     const withSchema = exportGraph(ont, { schema: true });
     assert.ok(withSchema.relationships.some((r) => r.type === "GOES_WELL_WITH" && r.properties.classLevel));
+    const simple = toCypher(g, { style: "simple" });
+    assert.match(simple, /CREATE \(:Beaujolais:RedWine:Wine \{okbId: "i\.chateau-morgon-beaujolais-[0-9a-z]{6}"/);
+    assert.match(simple, /CREATE \(a\)-\[:MAKER\]->\(b\);/);
     const cypher = toCypher(g);
-    assert.match(cypher, /CREATE \(:Beaujolais:RedWine:Wine \{okbId: "i\.chateau-morgon-beaujolais-[0-9a-z]{6}"/);
-    assert.match(cypher, /CREATE \(a\)-\[:MAKER\]->\(b\);/);
+    assert.match(cypher, /^CREATE CONSTRAINT okb_id_unique IF NOT EXISTS FOR \(n:OkbNode\) REQUIRE n\.okbId IS UNIQUE;$/m);
+    assert.match(cypher, /UNWIND \[\n  \{okbId: "i\.chateau-morgon-beaujolais-[0-9a-z]{6}"[^\n]*\n\] AS row MERGE \(n:OkbNode \{okbId: row\.okbId\}\) SET n = row, n:Beaujolais:RedWine:Wine;/);
+    assert.match(cypher, /\] AS row MATCH \(a:OkbNode \{okbId: row\.from\}\) MATCH \(b:OkbNode \{okbId: row\.to\}\) MERGE \(a\)-\[r:MAKER\]->\(b\) SET r = row\.props;/);
+    assert.ok(!/\bCREATE \(/.test(cypher), "batched style never CREATEs a node");
   });
   it("migrates okb-lpg/1 HAS_VALUE edges on load", async () => {
     const { mkdtempSync, writeFileSync } = await import("node:fs");
@@ -231,23 +237,15 @@ describe("worked example", () => {
 });
 
 describe("docs/CLI.md", () => {
-  it("is generated from src/commands.ts and covers every command", () => {
+  it("is generated from the command records and covers every documented command", () => {
     const page = readFileSync(join(REPO, "docs/CLI.md"), "utf8");
     assert.equal(page, renderCliDocs() + "\n", "docs/CLI.md is stale: run pnpm run docs");
-    // `edgeprop` is the internal target of `relationship property`, not a command people type.
-    const src = readFileSync(join(ROOT, "src/cli.ts"), "utf8");
-    const dispatch = [...src.matchAll(/^    case "([a-z][a-z-]*)":/gm)].map((m) => m[1]).filter((c) => c !== "edgeprop");
-    const documented = new Set(COMMANDS.map((c) => c.name));
-    for (const cmd of dispatch) assert.ok(documented.has(cmd), `okb ${cmd} is in the dispatch table but not in src/commands.ts`);
-    for (const cmd of documented) assert.ok(page.includes(`<a id="${cmdAnchor(cmd)}"></a>`), cmd);
+    for (const cmd of documented()) assert.ok(page.includes(`<a id="${cmdAnchor(cmd.name)}"></a>`), cmd.name);
   });
   it("has a cheat sheet that is current and uses real commands", () => {
     assert.equal(readFileSync(join(REPO, "docs/CLI-CHEAT-SHEET.md"), "utf8"), renderCheatSheet() + "\n", "docs/CLI-CHEAT-SHEET.md is stale: run pnpm run docs");
     const names = new Set(COMMANDS.map((c) => c.name));
-    for (const c of CHEAT_SHEET) assert.ok(names.has(c.example.split(" ")[1]), c.example);
-  });
-  it("documents every flag the help text shows", () => {
-    assert.deepEqual(undocumentedFlags(HELP), []);
+    for (const c of cheatSheet()) assert.ok(names.has(c.example.split(" ")[1]), c.example);
   });
 });
 

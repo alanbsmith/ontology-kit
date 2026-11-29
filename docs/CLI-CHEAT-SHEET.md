@@ -78,6 +78,16 @@ okb cq add "Which wines go with fish?"
 
 <div class="cheat-card">
 
+Store a question's expected answer:
+
+```bash
+okb cq answer 1 --query '{...}' --expect A,B
+```
+
+</div>
+
+<div class="cheat-card">
+
 Record that nothing existing fits:
 
 ```bash
@@ -160,20 +170,20 @@ okb show Wine
 
 <div class="cheat-card">
 
-Add an instance:
+Connect two instances:
 
 ```bash
-okb instance add "Chateau Morgon" --of Beaujolais body=light
+okb link Radio preferredOver SegmentedControl
 ```
 
 </div>
 
 <div class="cheat-card">
 
-Connect two instances:
+Add an instance:
 
 ```bash
-okb link Radio preferredOver SegmentedControl
+okb instance add "Chateau Morgon" --of Beaujolais body=light
 ```
 
 </div>
@@ -216,6 +226,16 @@ Export for a graph database:
 
 ```bash
 okb export --format cypher --out wine.cypher
+```
+
+</div>
+
+<div class="cheat-card">
+
+Run a read-only query:
+
+```bash
+okb query '{"find":{"class":"Drink"}}'
 ```
 
 </div>

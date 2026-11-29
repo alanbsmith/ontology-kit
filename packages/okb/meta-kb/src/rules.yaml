@@ -580,6 +580,19 @@ rules:
     fix: "`okb cq link <cq> <Class|slot>...`, or add what's missing."
     cites: [src.o101/cq-litmus, src.o101/step5]
 
+  - id: scope-cq-expected-answer
+    modality: SHOULD
+    basis: interpretive
+    check: heuristic
+    fromStep: 8
+    governs: [concept.competency-question]
+    statement: "Each competency question should record the answer the ontology is expected to give."
+    plainLanguage: "Write down what each question should return, so a script can tell you when a change stops the ontology from answering it."
+    rationale: "Competency questions are the litmus test, but a test nobody runs proves nothing. A stored query and its expected names turn each question into a regression check that `okb cq check` and `okb check` run on every change. okb can see that no answer is stored, not that the stored one is the right answer."
+    review: "Read each stored query next to its question: does it really ask what the question asks?"
+    fix: "`okb cq answer <n> --query '<JSON>' --expect A,B,C`."
+    cites: [src.o101/cq-litmus]
+
   - id: scope-no-unneeded
     modality: SHOULD_NOT
     basis: direct
@@ -681,6 +694,18 @@ rules:
     plainLanguage: "The JSON has to hang together. If you only use okb commands, this never fails; it catches hand edits."
     rationale: "Every other check assumes the graph is structurally sound."
     fix: "Fix the node/edge named in the finding (or undo the hand edit)."
+    cites: []
+
+  - id: struct-no-save-leftovers
+    modality: SHOULD
+    basis: operational
+    check: mechanical
+    fromStep: 1
+    governs: [concept.lpg]
+    statement: "An ontology folder should hold no leftovers of an interrupted save: no okb.json.tmp, nodes.jsonl.tmp or edges.jsonl.tmp, and no .okb.saving.tmp marker."
+    plainLanguage: "A save that was killed halfway can leave new nodes next to old edges, and nothing else notices. Leftover temp files are the sign."
+    rationale: "A folder with leftovers can pass every other check while some of its files come from an older save. Older okb versions, and a save killed before it finished writing, leave temp files with no marker, so no load finishes them on its own."
+    fix: "If a command is running, wait for it. If the marker is there, run any okb command that changes this folder: it finishes the save. If only `*.tmp` files are there, run `okb validate` to check the real files agree (a save killed halfway can leave new nodes beside old edges), restore the folder from git or a backup if they don't, then delete the leftovers."
     cites: []
 
   # ======================================================================= PROVENANCE (document extraction)

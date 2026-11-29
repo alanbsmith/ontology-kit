@@ -1,0 +1,463 @@
+{
+  "format": "okb-export/2",
+  "ontology": "Espresso drinks",
+  "metaKbVersion": "2.8.0",
+  "nodes": [
+    {
+      "id": "i.chocolate-syrup-vss60w",
+      "labels": [
+        "Chocolate",
+        "Ingredient"
+      ],
+      "properties": {
+        "okbId": "i.chocolate-syrup-vss60w",
+        "name": "Chocolate syrup"
+      }
+    },
+    {
+      "id": "i.double-shot-t7wr67",
+      "labels": [
+        "Coffee",
+        "Ingredient"
+      ],
+      "properties": {
+        "okbId": "i.double-shot-t7wr67",
+        "name": "Double shot"
+      }
+    },
+    {
+      "id": "i.hot-water-5k070p",
+      "labels": [
+        "Water",
+        "Ingredient"
+      ],
+      "properties": {
+        "okbId": "i.hot-water-5k070p",
+        "name": "Hot water"
+      }
+    },
+    {
+      "id": "i.house-espresso-464q3e",
+      "labels": [
+        "Espresso",
+        "PureEspresso",
+        "EspressoDrink",
+        "Drink"
+      ],
+      "properties": {
+        "okbId": "i.house-espresso-464q3e",
+        "name": "House espresso",
+        "pullVolumeMl": 30,
+        "pourOrder": "Shot into a warm cup"
+      }
+    },
+    {
+      "id": "i.milk-foam-ap9t4r",
+      "labels": [
+        "Foam",
+        "Ingredient"
+      ],
+      "properties": {
+        "okbId": "i.milk-foam-ap9t4r",
+        "name": "Milk foam"
+      }
+    },
+    {
+      "id": "i.steamed-half-and-half-r364hz",
+      "labels": [
+        "HalfAndHalf",
+        "Milk",
+        "Ingredient"
+      ],
+      "properties": {
+        "okbId": "i.steamed-half-and-half-r364hz",
+        "name": "Steamed half-and-half",
+        "fatPercent": 12
+      }
+    },
+    {
+      "id": "i.steamed-whole-milk-mxyt0r",
+      "labels": [
+        "WholeMilk",
+        "Milk",
+        "Ingredient"
+      ],
+      "properties": {
+        "okbId": "i.steamed-whole-milk-mxyt0r",
+        "name": "Steamed whole milk",
+        "fatPercent": 3
+      }
+    },
+    {
+      "id": "i.vanilla-gelato-0mc3re",
+      "labels": [
+        "Gelato",
+        "Ingredient"
+      ],
+      "properties": {
+        "okbId": "i.vanilla-gelato-0mc3re",
+        "name": "Vanilla gelato"
+      }
+    },
+    {
+      "id": "i.vertex-affogato-gba1f1",
+      "labels": [
+        "Affogato",
+        "SweetenedDrink",
+        "EspressoDrink",
+        "Drink"
+      ],
+      "properties": {
+        "okbId": "i.vertex-affogato-gba1f1",
+        "name": "Vertex affogato",
+        "origin": "Italy",
+        "pourOrder": "Gelato first, shot poured over"
+      }
+    },
+    {
+      "id": "i.vertex-breve-7fvaz3",
+      "labels": [
+        "Breve",
+        "Cappuccino",
+        "Latte",
+        "MilkDrink",
+        "EspressoDrink",
+        "Drink"
+      ],
+      "properties": {
+        "okbId": "i.vertex-breve-7fvaz3",
+        "name": "Vertex breve",
+        "espressoToMilkRatio": 0.33,
+        "texture": "foamy",
+        "origin": "USA",
+        "pourOrder": "Shot, half-and-half, then foam"
+      }
+    },
+    {
+      "id": "i.vertex-cappuccino-d0g1cz",
+      "labels": [
+        "Cappuccino",
+        "MilkDrink",
+        "EspressoDrink",
+        "Drink"
+      ],
+      "properties": {
+        "okbId": "i.vertex-cappuccino-d0g1cz",
+        "name": "Vertex cappuccino",
+        "espressoToMilkRatio": 0.33,
+        "texture": "foamy",
+        "origin": "Italy",
+        "pourOrder": "Shot, milk, then a cap of foam"
+      }
+    },
+    {
+      "id": "i.vertex-cortado-wb9n3x",
+      "labels": [
+        "Cortado",
+        "MilkDrink",
+        "EspressoDrink",
+        "Drink"
+      ],
+      "properties": {
+        "okbId": "i.vertex-cortado-wb9n3x",
+        "name": "Vertex cortado",
+        "espressoToMilkRatio": 1,
+        "texture": "silky",
+        "origin": "Spain",
+        "pourOrder": "Shot first, then equal warm milk"
+      }
+    },
+    {
+      "id": "i.vertex-flat-white-7vjzhp",
+      "labels": [
+        "FlatWhite",
+        "MilkDrink",
+        "EspressoDrink",
+        "Drink"
+      ],
+      "properties": {
+        "okbId": "i.vertex-flat-white-7vjzhp",
+        "name": "Vertex flat white",
+        "espressoToMilkRatio": 0.5,
+        "texture": "silky",
+        "origin": "Australia",
+        "pourOrder": "Shot first, then thin milk"
+      }
+    },
+    {
+      "id": "i.vertex-macchiato-j3z2ev",
+      "labels": [
+        "Macchiato",
+        "MilkDrink",
+        "EspressoDrink",
+        "Drink"
+      ],
+      "properties": {
+        "okbId": "i.vertex-macchiato-j3z2ev",
+        "name": "Vertex macchiato",
+        "texture": "silky",
+        "origin": "Italy",
+        "pourOrder": "Shot, then a spoonful of foam"
+      }
+    },
+    {
+      "id": "i.vertex-mocha-vya6eq",
+      "labels": [
+        "Mocha",
+        "SweetenedDrink",
+        "EspressoDrink",
+        "Drink"
+      ],
+      "properties": {
+        "okbId": "i.vertex-mocha-vya6eq",
+        "name": "Vertex mocha",
+        "origin": "USA",
+        "pourOrder": "Chocolate, shot, then milk"
+      }
+    },
+    {
+      "id": "i.whipped-cream-rffjm7",
+      "labels": [
+        "WhippedCream",
+        "Ingredient"
+      ],
+      "properties": {
+        "okbId": "i.whipped-cream-rffjm7",
+        "name": "Whipped cream"
+      }
+    },
+    {
+      "id": "rule.breve-uses-half-and-half",
+      "labels": [
+        "OkbRule"
+      ],
+      "properties": {
+        "okbId": "rule.breve-uses-half-and-half",
+        "name": "Breve uses half-and-half",
+        "statement": "A Breve MUST be made with HalfAndHalf.",
+        "modality": "MUST",
+        "authored": true,
+        "verification": "SUPPORTED",
+        "approvedAfter": "SUPPORTED",
+        "extractionConfidence": "paraphrased",
+        "governsClasses": [
+          "Breve"
+        ]
+      }
+    },
+    {
+      "id": "loc.vertex-coffee-house-guide-q2hn8f",
+      "labels": [
+        "OkbSourceLocation"
+      ],
+      "properties": {
+        "okbId": "loc.vertex-coffee-house-guide-q2hn8f",
+        "quote": "A breve must use half-and-half, never whole milk.",
+        "locator": "Vertex Coffee house guide > Breve",
+        "lines": "9"
+      }
+    },
+    {
+      "id": "house-guide",
+      "labels": [
+        "OkbSource"
+      ],
+      "properties": {
+        "okbId": "house-guide",
+        "title": "Vertex Coffee house guide",
+        "format": "markdown"
+      }
+    },
+    {
+      "id": "rule.milk-drinks-have-milk",
+      "labels": [
+        "OkbRule"
+      ],
+      "properties": {
+        "okbId": "rule.milk-drinks-have-milk",
+        "name": "Milk drinks have milk",
+        "statement": "A MilkDrink MUST contain a milk ingredient.",
+        "modality": "MUST",
+        "authored": true,
+        "verification": "SUPPORTED",
+        "approvedAfter": "SUPPORTED",
+        "extractionConfidence": "paraphrased",
+        "governsClasses": [
+          "MilkDrink"
+        ]
+      }
+    },
+    {
+      "id": "loc.vertex-coffee-house-guide-bdsph9",
+      "labels": [
+        "OkbSourceLocation"
+      ],
+      "properties": {
+        "okbId": "loc.vertex-coffee-house-guide-bdsph9",
+        "quote": "Every milk drink must contain milk or cream.",
+        "locator": "Vertex Coffee house guide > Milk drinks",
+        "lines": "5"
+      }
+    }
+  ],
+  "relationships": [
+    {
+      "type": "CONTAINS",
+      "from": "i.house-espresso-464q3e",
+      "to": "i.double-shot-t7wr67",
+      "properties": {}
+    },
+    {
+      "type": "CONTAINS",
+      "from": "i.vertex-affogato-gba1f1",
+      "to": "i.double-shot-t7wr67",
+      "properties": {}
+    },
+    {
+      "type": "CONTAINS",
+      "from": "i.vertex-affogato-gba1f1",
+      "to": "i.vanilla-gelato-0mc3re",
+      "properties": {}
+    },
+    {
+      "type": "CONTAINS",
+      "from": "i.vertex-breve-7fvaz3",
+      "to": "i.double-shot-t7wr67",
+      "properties": {}
+    },
+    {
+      "type": "CONTAINS",
+      "from": "i.vertex-breve-7fvaz3",
+      "to": "i.milk-foam-ap9t4r",
+      "properties": {}
+    },
+    {
+      "type": "CONTAINS",
+      "from": "i.vertex-breve-7fvaz3",
+      "to": "i.steamed-half-and-half-r364hz",
+      "properties": {}
+    },
+    {
+      "type": "CONTAINS",
+      "from": "i.vertex-cappuccino-d0g1cz",
+      "to": "i.double-shot-t7wr67",
+      "properties": {}
+    },
+    {
+      "type": "CONTAINS",
+      "from": "i.vertex-cappuccino-d0g1cz",
+      "to": "i.milk-foam-ap9t4r",
+      "properties": {}
+    },
+    {
+      "type": "CONTAINS",
+      "from": "i.vertex-cappuccino-d0g1cz",
+      "to": "i.steamed-whole-milk-mxyt0r",
+      "properties": {}
+    },
+    {
+      "type": "CONTAINS",
+      "from": "i.vertex-cortado-wb9n3x",
+      "to": "i.double-shot-t7wr67",
+      "properties": {}
+    },
+    {
+      "type": "CONTAINS",
+      "from": "i.vertex-cortado-wb9n3x",
+      "to": "i.steamed-whole-milk-mxyt0r",
+      "properties": {}
+    },
+    {
+      "type": "CONTAINS",
+      "from": "i.vertex-flat-white-7vjzhp",
+      "to": "i.double-shot-t7wr67",
+      "properties": {}
+    },
+    {
+      "type": "CONTAINS",
+      "from": "i.vertex-flat-white-7vjzhp",
+      "to": "i.steamed-whole-milk-mxyt0r",
+      "properties": {}
+    },
+    {
+      "type": "CONTAINS",
+      "from": "i.vertex-macchiato-j3z2ev",
+      "to": "i.double-shot-t7wr67",
+      "properties": {}
+    },
+    {
+      "type": "CONTAINS",
+      "from": "i.vertex-macchiato-j3z2ev",
+      "to": "i.milk-foam-ap9t4r",
+      "properties": {
+        "amount": "splash"
+      }
+    },
+    {
+      "type": "CONTAINS",
+      "from": "i.vertex-mocha-vya6eq",
+      "to": "i.chocolate-syrup-vss60w",
+      "properties": {}
+    },
+    {
+      "type": "CONTAINS",
+      "from": "i.vertex-mocha-vya6eq",
+      "to": "i.double-shot-t7wr67",
+      "properties": {}
+    },
+    {
+      "type": "CONTAINS",
+      "from": "i.vertex-mocha-vya6eq",
+      "to": "i.steamed-whole-milk-mxyt0r",
+      "properties": {}
+    },
+    {
+      "type": "CITES",
+      "from": "rule.breve-uses-half-and-half",
+      "to": "loc.vertex-coffee-house-guide-q2hn8f",
+      "properties": {}
+    },
+    {
+      "type": "PART_OF",
+      "from": "loc.vertex-coffee-house-guide-q2hn8f",
+      "to": "house-guide",
+      "properties": {}
+    },
+    {
+      "type": "CITES",
+      "from": "rule.milk-drinks-have-milk",
+      "to": "loc.vertex-coffee-house-guide-bdsph9",
+      "properties": {}
+    },
+    {
+      "type": "PART_OF",
+      "from": "loc.vertex-coffee-house-guide-bdsph9",
+      "to": "house-guide",
+      "properties": {}
+    },
+    {
+      "type": "REFINES",
+      "from": "rule.breve-uses-half-and-half",
+      "to": "rule.milk-drinks-have-milk",
+      "properties": {
+        "adds": "The milk must be half-and-half."
+      }
+    },
+    {
+      "type": "FULFILLS",
+      "from": "i.vertex-breve-7fvaz3",
+      "to": "rule.breve-uses-half-and-half",
+      "properties": {}
+    },
+    {
+      "type": "FULFILLS",
+      "from": "i.vertex-cortado-wb9n3x",
+      "to": "rule.milk-drinks-have-milk",
+      "properties": {}
+    }
+  ],
+  "notes": [
+    "6 class-level relationship value(s) point at classes (e.g. RedWine GOES_WELL_WITH RedMeat), not instances, so they're only exported with --with-schema.",
+    "Inverse relationships are stored once: usedIn = CONTAINS followed backwards."
+  ]
+}

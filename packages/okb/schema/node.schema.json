@@ -223,7 +223,7 @@
     },
     "CompetencyQuestion": {
       "title": "CompetencyQuestion",
-      "description": "A question the ontology must answer. status: draft | answerable.",
+      "description": "A question the ontology must answer. status: draft | answerable. answer (`okb cq answer`): {query, expect[], match: exact | includes}, a declarative find/traverse/slots query and the names it must return, which `okb cq check` evaluates.",
       "type": "object",
       "required": [
         "id",
@@ -256,6 +256,27 @@
             "draft",
             "answerable"
           ]
+        },
+        "answer": {
+          "type": "object",
+          "required": [
+            "query",
+            "expect"
+          ],
+          "properties": {
+            "query": {
+              "type": "object"
+            },
+            "expect": {
+              "$ref": "#/$defs/Strings"
+            },
+            "match": {
+              "enum": [
+                "exact",
+                "includes"
+              ]
+            }
+          }
         }
       }
     },

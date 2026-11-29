@@ -1,6 +1,10 @@
 /**
  * `okb export`: writes the ontology's DATA the way a graph database expects it.
  *
+ * It reads the ontology directly, not through the reader's query layer (query.ts, decision 0034): the export needs
+ * raw typed values, edge properties and inheritance details (which class a value came from) that the layer's
+ * name-based results don't carry.
+ *
  * In the okb file, classes are nodes (so the schema itself can be queried and
  * validated). In a graph database you usually want the opposite: each instance is a
  * node labeled with its class and every ancestor class (labels are flat, so
@@ -265,9 +269,9 @@ function compact(o: Record<string, unknown>): Record<string, unknown> {
 }
 
 // Cypher
-const ident = (s: string) => (/^[A-Za-z_][A-Za-z0-9_]*$/.test(s) ? s : "`" + s.replace(/`/g, "``") + "`");
+export const ident = (s: string) => (/^[A-Za-z_][A-Za-z0-9_]*$/.test(s) ? s : "`" + s.replace(/`/g, "``") + "`");
 
-function literal(v: unknown): string {
+export function literal(v: unknown): string {
   if (v === null || v === undefined) return "null";
   if (Array.isArray(v)) return "[" + v.map(literal).join(", ") + "]";
   if (typeof v === "string") return JSON.stringify(v);
@@ -275,18 +279,82 @@ function literal(v: unknown): string {
   return JSON.stringify(JSON.stringify(v));
 }
 
-function mapLiteral(props: Record<string, unknown>): string {
+export function mapLiteral(props: Record<string, unknown>): string {
   return "{" + Object.entries(props).map(([k, v]) => `${ident(k)}: ${literal(v)}`).join(", ") + "}";
 }
 
-/** openCypher script (Neo4j, Memgraph, Amazon Neptune). Run against an empty database, or delete the previous import first. */
-export function toCypher(g: ExportGraph): string {
-  const out: string[] = [
-    `// ${g.ontology}: exported by okb (meta-KB ${g.metaKbVersion})`,
-    "// Every node carries okbId. To re-import, first run: MATCH (n) WHERE n.okbId IS NOT NULL DETACH DELETE n;",
-    ...g.notes.map((n) => `// ${n}`),
-    "",
-  ];
+/** Rows per UNWIND statement: large enough to amortize each statement, small enough to stay under typical query-size limits. */
+const BATCH = 500;
+/** The label every node gets in the default style, so one uniqueness constraint covers the `okbId` lookups. */
+export const CYPHER_NODE_LABEL = "OkbNode";
+/** The label of the one node per ontology that holds the release a database was loaded at. */
+export const RELEASE_LABEL = "OkbRelease";
+
+/** The release a full export loads: the guard a later change set (`--since`) checks. */
+export interface ReleaseStamp {
+  ontology: string;
+  version: string;
+}
+
+export interface CypherOptions {
+  /** When the knowledge base has a release version, the script also records it in an (:OkbRelease) node, so `okb export --since` can guard on it. */
+  release?: ReleaseStamp;
+  /** `batched` (default): constraint plus UNWIND/MERGE, safe to run again. `simple`: one CREATE per node and edge, readable, for an empty database. */
+  style?: "batched" | "simple";
+}
+
+/** openCypher script (Neo4j, Memgraph, Amazon Neptune). The default style is idempotent for what it writes: loading it again gives the same graph with the new values. It sets every property of the nodes and relationships it writes (`SET n = row`), and deletes nothing. */
+export function toCypher(g: ExportGraph, opts: CypherOptions = {}): string {
+  return opts.style === "simple" ? simpleCypher(g, opts.release) : batchedCypher(g, opts.release);
+}
+
+/** Records the loaded release. MERGE keeps one node per ontology, so loading a newer full export moves it forward. */
+export function releaseStatement(r: ReleaseStamp): string {
+  return `MERGE (r:${RELEASE_LABEL} {ontology: ${literal(r.ontology)}}) SET r.version = ${literal(r.version)};`;
+}
+
+/**
+ * One `//` comment line. Names, notes and versions come from user data, and a line break in one would end the
+ * comment and run the rest as Cypher, so every control character and Unicode line break becomes a space.
+ */
+export const comment = (text: string): string => "// " + text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, " ");
+
+function header(g: ExportGraph, line: string): string[] {
+  return [comment(`${g.ontology}: exported by okb (meta-KB ${g.metaKbVersion})`), comment(line), ...g.notes.map(comment), ""];
+}
+
+function batchedCypher(g: ExportGraph, release?: ReleaseStamp): string {
+  const out = header(g, `Every node carries the ${CYPHER_NODE_LABEL} label and okbId, and MERGE matches on them, so you can run this script again without clearing the database. Neptune has no constraints: drop the first statement there.`);
+  out.push(`CREATE CONSTRAINT okb_id_unique IF NOT EXISTS FOR (n:${CYPHER_NODE_LABEL}) REQUIRE n.okbId IS UNIQUE;`, "");
+  // Labels can't be parameters, so nodes go in one batch series per label set, edges per relationship type.
+  const byLabels = groupBy(g.nodes, (n) => n.labels.join("\0"));
+  for (const group of byLabels.values()) {
+    const labels = group[0].labels.length ? ", n:" + group[0].labels.map(ident).join(":") : "";
+    for (const rows of chunks(group)) {
+      out.push(
+        "UNWIND [",
+        rows.map((n) => "  " + mapLiteral(n.properties)).join(",\n"),
+        `] AS row MERGE (n:${CYPHER_NODE_LABEL} {okbId: row.okbId}) SET n = row${labels};`,
+        "",
+      );
+    }
+  }
+  for (const [type, group] of groupBy(g.relationships, (r) => r.type)) {
+    for (const rows of chunks(group)) {
+      out.push(
+        "UNWIND [",
+        rows.map((r) => `  {from: ${literal(r.from)}, to: ${literal(r.to)}, props: ${mapLiteral(r.properties)}}`).join(",\n"),
+        `] AS row MATCH (a:${CYPHER_NODE_LABEL} {okbId: row.from}) MATCH (b:${CYPHER_NODE_LABEL} {okbId: row.to}) MERGE (a)-[r:${ident(type)}]->(b) SET r = row.props;`,
+        "",
+      );
+    }
+  }
+  if (release) out.push(comment(`The release this script loads: \`okb export --since ${release.version}\` change sets check it before they run.`), releaseStatement(release), "");
+  return out.join("\n");
+}
+
+function simpleCypher(g: ExportGraph, release?: ReleaseStamp): string {
+  const out = header(g, "Every node carries okbId. To re-import, first run: MATCH (n) WHERE n.okbId IS NOT NULL DETACH DELETE n;");
   for (const n of g.nodes) {
     const labels = n.labels.length ? ":" + n.labels.map(ident).join(":") : "";
     out.push(`CREATE (${labels} ${mapLiteral(n.properties)});`);
@@ -296,5 +364,21 @@ export function toCypher(g: ExportGraph): string {
     const props = Object.keys(r.properties).length ? " " + mapLiteral(r.properties) : "";
     out.push(`MATCH (a {okbId: ${literal(r.from)}}), (b {okbId: ${literal(r.to)}}) CREATE (a)-[:${ident(r.type)}${props}]->(b);`);
   }
+  if (release) out.push("", releaseStatement(release));
   return out.join("\n") + "\n";
+}
+
+export function groupBy<T>(items: T[], key: (t: T) => string): Map<string, T[]> {
+  const m = new Map<string, T[]>();
+  for (const t of items) {
+    const k = key(t);
+    const g = m.get(k);
+    if (g) g.push(t);
+    else m.set(k, [t]);
+  }
+  return m;
+}
+
+export function* chunks<T>(items: T[]): Generator<T[]> {
+  for (let i = 0; i < items.length; i += BATCH) yield items.slice(i, i + BATCH);
 }

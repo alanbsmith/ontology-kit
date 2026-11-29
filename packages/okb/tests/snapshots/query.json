@@ -1,0 +1,29 @@
+{
+  "kind": "traverse",
+  "hits": [
+    {
+      "name": "Double shot",
+      "value": "i.double-shot-t7wr67",
+      "from": "i.vertex-cappuccino-d0g1cz",
+      "depth": 1,
+      "id": "i.double-shot-t7wr67",
+      "type": "Instance"
+    },
+    {
+      "name": "Milk foam",
+      "value": "i.milk-foam-ap9t4r",
+      "from": "i.vertex-cappuccino-d0g1cz",
+      "depth": 1,
+      "id": "i.milk-foam-ap9t4r",
+      "type": "Instance"
+    },
+    {
+      "name": "Steamed whole milk",
+      "value": "i.steamed-whole-milk-mxyt0r",
+      "from": "i.vertex-cappuccino-d0g1cz",
+      "depth": 1,
+      "id": "i.steamed-whole-milk-mxyt0r",
+      "type": "Instance"
+    }
+  ]
+}

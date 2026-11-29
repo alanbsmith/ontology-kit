@@ -3,8 +3,9 @@ import * as naming from "../naming.ts";
 import { questionFamilies } from "../families.ts";
 import { OkbError, type Ontology, DISPOSITIONS, type Disposition, type ReusedOntologyNode } from "@ontology-kit/reader";
 import { isOneOf } from "../types.ts";
-import { splitList as list, type Notes } from "./common.ts";
+import { splitList as list, tip, type Notes, type Tip } from "./common.ts";
 import { addDecision } from "./admin.ts";
+import { compare, describeResult, evaluate, parseQuery, type MatchMode } from "../cqanswer.ts";
 
 export function setScope(ont: Ontology, o: { name?: string; domain?: string; purpose?: string; users?: string[]; maintainers?: string[]; outOfScope?: string[]; kind?: string }): Notes {
   const m = ont.meta;
@@ -28,8 +29,8 @@ export function setScope(ont: Ontology, o: { name?: string; domain?: string; pur
 export function addCQ(ont: Ontology, text: string): Notes {
   const id = ont.newId("CompetencyQuestion");
   ont.addNode({ type: "CompetencyQuestion", id, text, status: "draft" });
-  const notes = [`Added ${id}.`];
-  if (!text.trim().endsWith("?")) notes.push("Tip: phrase competency questions as actual questions.");
+  const notes: Notes = [`Added ${id}.`];
+  if (!text.trim().endsWith("?")) notes.push(tip("Tip: phrase competency questions as actual questions."));
   return notes;
 }
 
@@ -40,6 +41,21 @@ export function setCQ(ont: Ontology, ref: string, o: { text?: string; status?: s
   if (o.status) q.status = o.status as "draft" | "answerable";
   if (o.text || o.status) ont.touch(q);
   return o.status === "answerable" ? [`Updated ${q.id}.`, familyTip(ont, q.id)] : [`Updated ${q.id}.`];
+}
+
+/** Store the expected answer on a question. The query must run now, so a misspelled name fails here, not in CI. */
+export function answerCQ(ont: Ontology, ref: string, o: { query: string; expect: string[]; match: MatchMode }): Notes {
+  const q = ont.find(ref, "CompetencyQuestion");
+  const query = parseQuery(o.query);
+  const expect = list(o.expect);
+  if (!expect.length) throw new OkbError("--expect needs at least one name. Use --expect A,B,C.");
+  const actual = evaluate(ont, query);
+  q.answer = { query, expect, match: o.match };
+  ont.touch(q);
+  const r = compare(actual, q.answer);
+  const n = ont.displayNumber(q);
+  const now = { number: n, id: q.id, text: q.text, ...r };
+  return [`Stored the expected answer on ${q.id}.`, r.status === "pass" ? "The ontology answers it today." : `Heads up, the ontology doesn't answer it yet: ${describeResult(now)}`];
 }
 
 export function linkCQ(ont: Ontology, cqRef: string, refs: string[], unlink = false): Notes {
@@ -60,7 +76,7 @@ export function linkCQ(ont: Ontology, cqRef: string, refs: string[], unlink = fa
  * question about similar things, and more about the same subject. One line, and
  * only after something is built, so nobody has to list every question up front.
  */
-export function familyTip(ont: Ontology, cqId: string): string {
+export function familyTip(ont: Ontology, cqId: string): Tip {
   // Two subjects at most keeps it to one readable line; okb review lists them all.
   const parts = questionFamilies(ont, cqId).slice(0, 2).map((f) => {
     const same = f.sameQuestionAbout.length ? `the same question about ${f.sameQuestionAbout.join(", ")}` : "";
@@ -68,7 +84,7 @@ export function familyTip(ont: Ontology, cqId: string): string {
     return [same, more].filter(Boolean).join(", or ");
   });
   const ideas = parts.length ? ` Would you also ask ${parts.join("; ")}?` : "";
-  return `Tip: ${cqId} is one example of a family of questions.${ideas} Add the ones you want (okb cq add "..."), note the rest as out of scope (okb scope --out-of-scope "..."), or keep it narrow.`;
+  return tip(`Tip: ${cqId} is one example of a family of questions.${ideas} Add the ones you want (okb cq add "..."), note the rest as out of scope (okb scope --out-of-scope "..."), or keep it narrow.`);
 }
 
 export function addTerms(ont: Ontology, terms: string[], note?: string): Notes {

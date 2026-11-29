@@ -1,0 +1,35 @@
+[
+  {
+    "type": "Concept",
+    "id": "concept.class",
+    "name": "Class",
+    "aliases": [
+      "concept",
+      "type",
+      "category"
+    ],
+    "definition": "A description of a concept in the domain. A class represents the set of all things of that kind; classes are the focus of most ontologies.",
+    "plainLanguage": "A kind of thing, like 'Wine' or 'Winery'. It's the category, not any particular one. Classes are usually nouns that name things with an independent existence.",
+    "example": "The class Wine represents all wines. Bordeaux is a class of the more specific Bordeaux wines.",
+    "inThisToolkit": "A node of type Class, created with `okb class add`.",
+    "origin": "source",
+    "citations": [
+      {
+        "type": "SourceLocation",
+        "id": "loc.o101.classes-focus",
+        "section": "§2 What is in an ontology?",
+        "page": 3,
+        "quote": "Classes are the focus of most ontologies. Classes describe concepts in the domain.",
+        "deepLink": "https://protege.stanford.edu/publications/ontology_development/ontology101.pdf#page=3"
+      },
+      {
+        "type": "SourceLocation",
+        "id": "loc.o101.select-classes",
+        "section": "§3 Step 4. Define the classes and the class hierarchy",
+        "page": 7,
+        "quote": "From the list created in Step 3, we select the terms that describe objects having independent existence rather than terms that describe these objects.",
+        "deepLink": "https://protege.stanford.edu/publications/ontology_development/ontology101.pdf#page=7"
+      }
+    ]
+  }
+]

@@ -1,0 +1,60 @@
+{
+  "node": {
+    "id": "c.drink",
+    "type": "Class",
+    "abstract": true,
+    "createdAt": "2026-09-23T00:00:00Z",
+    "description": "Any coffee drink on the menu.",
+    "name": "Drink",
+    "updatedAt": "2026-09-23T00:00:00Z"
+  },
+  "out": [
+    {
+      "from": "c.drink",
+      "type": "HAS_SLOT",
+      "to": "s.contains"
+    },
+    {
+      "from": "c.drink",
+      "type": "HAS_SLOT",
+      "to": "s.origin"
+    },
+    {
+      "from": "c.drink",
+      "type": "HAS_SLOT",
+      "to": "s.pour-order"
+    },
+    {
+      "from": "c.drink",
+      "type": "HAS_SLOT",
+      "to": "s.variation-of"
+    }
+  ],
+  "in": [
+    {
+      "from": "c.espresso-drink",
+      "type": "IS_A",
+      "to": "c.drink"
+    },
+    {
+      "from": "cq.an5hqz",
+      "type": "NEEDS",
+      "to": "c.drink"
+    },
+    {
+      "from": "s.used-in",
+      "type": "RANGE",
+      "to": "c.drink"
+    },
+    {
+      "from": "s.variation-of",
+      "type": "RANGE",
+      "to": "c.drink"
+    },
+    {
+      "from": "t.drink",
+      "type": "BECAME",
+      "to": "c.drink"
+    }
+  ]
+}

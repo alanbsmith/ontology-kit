@@ -2,7 +2,7 @@
 import * as naming from "../naming.ts";
 import { OkbError, type Ontology, isRelationship, CARDINALITIES, VALUE_TYPES, type EdgePropertyDecl, type LiteralType } from "@ontology-kit/reader";
 import { isOneOf } from "../types.ts";
-import { splitList as list, type Notes } from "./common.ts";
+import { splitList as list, tip, type Notes } from "./common.ts";
 import { checkName } from "./naming.ts";
 import { linkTermIfAny } from "./scope.ts";
 import { coerce } from "./values.ts";
@@ -30,9 +30,9 @@ export function addSlot(ont: Ontology, name: string, o: SlotOpts): Notes {
   notes.unshift(added.valueType === "Instance"
     ? `Added relationship ${name}: (${o.on?.join("|") || "?"})-[:${added.relType}]->(${ont.range(id).map((r) => ont.label(r)).join("|") || "?"}).`
     : `Added property ${name}${o.on?.length ? ` on ${o.on.join(", ")}` : ""} (${added.valueType}).`);
-  if (!o.on?.length && !added.appliesToRules) notes.push(`Attach it to a class: okb slot set ${name} --on <Class>  (or to every rule: --on-rules)`);
-  if (!o.card) notes.push(`Decide how many values it holds: --card single or --card multiple (Step 6).`);
-  if (!o.description) notes.push(`Add a one-line description: okb slot set ${name} --desc "..."`);
+  if (!o.on?.length && !added.appliesToRules) notes.push(tip(`Attach it to a class: okb slot set ${name} --on <Class>  (or to every rule: --on-rules)`));
+  if (!o.card) notes.push(tip(`Decide how many values it holds: --card single or --card multiple (Step 6).`));
+  if (!o.description) notes.push(tip(`Add a one-line description: okb slot set ${name} --desc "..."`));
   linkTermIfAny(ont, name, id, "slot");
   return notes;
 }
@@ -121,8 +121,8 @@ export function updateSlot(ont: Ontology, ref: string, o: SlotOpts, creating = f
   if (typeof mn === "number" && typeof mx === "number" && mn > mx) {
     throw new OkbError(`${s.name}: minimum ${mn} is more than maximum ${mx}${s.cardinality === "single" ? " (single cardinality means at most 1)" : ""}. Nothing could ever satisfy that.`);
   }
-  if (s.valueType === "Enumerated" && !s.allowedValues?.length) notes.push(`List the allowed values: okb slot set ${s.name} --values a,b,c`);
-  if (s.valueType === "Instance" && ont.range(s.id).length === 0) notes.push(`Say which class its values come from: okb slot set ${s.name} --range <Class>`);
+  if (s.valueType === "Enumerated" && !s.allowedValues?.length) notes.push(tip(`List the allowed values: okb slot set ${s.name} --values a,b,c`));
+  if (s.valueType === "Instance" && ont.range(s.id).length === 0) notes.push(tip(`Say which class its values come from: okb slot set ${s.name} --range <Class>`));
   if (!creating && !notes.length) notes.push(`Updated ${s.name}.`);
   return notes;
 }

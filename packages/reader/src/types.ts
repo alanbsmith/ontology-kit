@@ -108,6 +108,8 @@ export interface CompetencyQuestionNode extends Stamps {
   id: string;
   text: string;
   status?: "draft" | "answerable";
+  /** The stored expected answer (`okb cq answer`): a declarative query, the names it should return, and how strictly to compare. */
+  answer?: { query: Record<string, unknown>; expect: string[]; match?: "exact" | "includes" };
 }
 
 export interface TermNode extends Stamps {

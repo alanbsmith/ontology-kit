@@ -180,6 +180,24 @@ describe("timestamps", () => {
     assert.equal(n.updatedAt, "2026-11-23T09:00:00Z");
   });
 
+  it("an async command keeps its one clock read across awaits (okb quote add runs this way)", async () => {
+    const root = await base(dir);
+    const ont = reload(root);
+    at(T2);
+    await ont.tick(async () => {
+      await Promise.resolve();
+      at("2026-11-23T09:00:00Z"); // the clock moves while the command waits
+      ops.addInstance(ont, "Latour", { of: ["Wine"] });
+      await Promise.resolve();
+      ops.setInstanceDescription(ont, "Latour", "d");
+    });
+    const n = ont.find("Latour", "Instance");
+    assert.equal(n.createdAt, T2);
+    assert.equal(n.updatedAt, T2);
+    ops.setInstanceDescription(ont, "Latour", "e"); // the read is released afterwards
+    assert.equal(n.updatedAt, "2026-11-23T09:00:00Z");
+  });
+
   it("body=light updates the instance; linking it to a winery doesn't (stored as an edge)", async () => {
     const root = await base(dir);
     const a = reload(root);

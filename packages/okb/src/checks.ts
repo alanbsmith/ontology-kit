@@ -82,8 +82,26 @@ function isTerminological(ont: Ontology, c: ClassNode): boolean {
   return Boolean(c.terminological) || ont.meta.kind === "terminological";
 }
 
+/** The files a save leaves behind when it is cut short (see decision 0033). */
+const SAVE_LEFTOVERS = [".okb.saving.tmp", "okb.json.tmp", "nodes.jsonl.tmp", "edges.jsonl.tmp"] as const;
+
 export const CHECKS: Record<string, Check> = {
   // Structure
+  // Reads the folder, not the graph. A load finishes a marked save, so this sees a marker only when a save began after
+  // the load (a command running now, which finishes it) and temp files with no marker (an older okb's save, or a
+  // save killed before its marker). An in-memory ontology has no okb.json on disk, so it has no leftovers.
+  "struct-no-save-leftovers": (ont) => {
+    if (!existsSync(join(ont.root, "okb.json"))) return [];
+    const found = SAVE_LEFTOVERS.filter((f) => existsSync(join(ont.root, f)));
+    if (!found.length) return [];
+    const marked = found.includes(".okb.saving.tmp");
+    return [{
+      message: marked
+        ? `A save of ${ont.root} didn't finish: ${found.join(", ")} ${found.length > 1 ? "are" : "is"} left over. If no okb command is running, run any okb command that changes this folder; it finishes the save.`
+        : `${found.join(", ")} ${found.length > 1 ? "are" : "is"} left over from a save that was cut short, so a file of this ontology may be older than the others. Compare ${found.length > 1 ? "each with the file it names" : "it with the file it names"} (git diff shows the real one), restore the folder from git or a backup if they differ, then delete the leftover${found.length > 1 ? "s" : ""}. If a command is running now, wait for it.`,
+      nodes: [],
+    }];
+  },
   "struct-well-formed": (ont) => {
     const hits: Hit[] = [];
     const { nodeTypes, edgeTypes } = MetaKB.get().formatRegistry();
@@ -726,6 +744,11 @@ export const CHECKS: Record<string, Check> = {
   "scope-cq-coverage": (ont) => {
     const loose = ont.ofType("CompetencyQuestion").filter((q) => ont.targets(q.id, "NEEDS").length === 0);
     return loose.map((q) => ({ message: `Competency question ${q.id} ("${q.text}") isn't linked to anything that answers it.`, nodes: [q.id] }));
+  },
+
+  "scope-cq-expected-answer": (ont) => {
+    const loose = ont.ofType("CompetencyQuestion").filter((q) => !q.answer);
+    return loose.map((q) => ({ message: `Competency question ${q.id} ("${q.text}") has no expected answer, so nothing checks that the ontology still answers it.`, nodes: [q.id] }));
   },
 
   "scope-no-unneeded": (ont) => {

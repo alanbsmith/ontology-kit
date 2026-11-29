@@ -86,7 +86,7 @@ describe("extraction commands", () => {
     await assert.rejects(prov.addQuote(ont, src.id, "Use sparingly for destructive actions"), /appears 2 times[\s\S]*--line 309/);
     await assert.rejects(prov.addQuote(ont, src.id, "import {DeleteButton} from '@workday/canvas-kit-react/button';"), /code/);
     const notes = await prov.addQuote(ont, src.id, "Use sparingly for destructive actions", { line: 762, cites: ["Button"] });
-    assert.match(notes[0], /at DeleteButton, line 762/);
+    assert.match(ops.noteText(notes[0]), /at DeleteButton, line 762/);
     const loc = ont.ofType("SourceLocation")[0];
     assert.equal(loc.sourceLink, "https://github.com/o/r/blob/main/button.md?plain=1#L762");
     assert.equal(ont.find("Button", "Class").extracted, true);
@@ -130,7 +130,7 @@ describe("extraction commands", () => {
     assert.ok(f.some((x) => x.severity === "error" && /no longer appears/.test(x.message)));
     assert.ok(f.some((x) => x.severity === "info" && /moved \(was line 643, now line 647\)/.test(x.message)));
     const notes = prov.refreshSource(ont, src.id);
-    assert.match(notes[0], /1 quote\(s\) moved, 1 missing/);
+    assert.match(ops.noteText(notes[0]), /1 quote\(s\) moved, 1 missing/);
     assert.equal(ont.ofType("SourceLocation")[0].startLine, 647);
   });
 });

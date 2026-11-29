@@ -2,7 +2,7 @@
   {
     "type": "MetaKB",
     "id": "metakb",
-    "version": "2.6.3",
+    "version": "2.8.0",
     "formatVersion": "okb-lpg/3",
     "description": "Rules, method and vocabulary for building ontologies, derived from Ontology 101 (Noy & McGuinness 2001) and Gruber (1993)."
   },
@@ -2361,6 +2361,25 @@
   },
   {
     "type": "Rule",
+    "id": "rule.scope-cq-expected-answer",
+    "key": "scope-cq-expected-answer",
+    "modality": "SHOULD",
+    "basis": "interpretive",
+    "check": "heuristic",
+    "severity": "warning",
+    "fromStep": 8,
+    "statement": "Each competency question should record the answer the ontology is expected to give.",
+    "plainLanguage": "Write down what each question should return, so a script can tell you when a change stops the ontology from answering it.",
+    "review": "Read each stored query next to its question: does it really ask what the question asks?",
+    "fix": "`okb cq answer <n> --query '<JSON>' --expect A,B,C`."
+  },
+  {
+    "type": "Rationale",
+    "id": "rat.scope-cq-expected-answer",
+    "explanation": "Competency questions are the litmus test, but a test nobody runs proves nothing. A stored query and its expected names turn each question into a regression check that `okb cq check` and `okb check` run on every change. okb can see that no answer is stored, not that the stored one is the right answer."
+  },
+  {
+    "type": "Rule",
     "id": "rule.scope-no-unneeded",
     "key": "scope-no-unneeded",
     "modality": "SHOULD_NOT",
@@ -2507,6 +2526,24 @@
     "type": "Rationale",
     "id": "rat.struct-well-formed",
     "explanation": "Every other check assumes the graph is structurally sound."
+  },
+  {
+    "type": "Rule",
+    "id": "rule.struct-no-save-leftovers",
+    "key": "struct-no-save-leftovers",
+    "modality": "SHOULD",
+    "basis": "operational",
+    "check": "mechanical",
+    "severity": "warning",
+    "fromStep": 1,
+    "statement": "An ontology folder should hold no leftovers of an interrupted save: no okb.json.tmp, nodes.jsonl.tmp or edges.jsonl.tmp, and no .okb.saving.tmp marker.",
+    "plainLanguage": "A save that was killed halfway can leave new nodes next to old edges, and nothing else notices. Leftover temp files are the sign.",
+    "fix": "If a command is running, wait for it. If the marker is there, run any okb command that changes this folder: it finishes the save. If only `*.tmp` files are there, run `okb validate` to check the real files agree (a save killed halfway can leave new nodes beside old edges), restore the folder from git or a backup if they don't, then delete the leftovers."
+  },
+  {
+    "type": "Rationale",
+    "id": "rat.struct-no-save-leftovers",
+    "explanation": "A folder with leftovers can pass every other check while some of its files come from an older save. Older okb versions, and a save killed before it finished writing, leave temp files with no marker, so no load finishes them on its own."
   },
   {
     "type": "Rule",
@@ -3196,7 +3233,7 @@
       "id",
       "text"
     ],
-    "description": "A question the ontology must answer. status: draft | answerable."
+    "description": "A question the ontology must answer. status: draft | answerable. answer (`okb cq answer`): {query, expect[], match: exact | includes}, a declarative find/traverse/slots query and the names it must return, which `okb cq check` evaluates."
   },
   {
     "type": "NodeType",

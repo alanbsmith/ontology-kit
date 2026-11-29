@@ -1,0 +1,42 @@
+{
+  "ok": true,
+  "installed": "<okb-version>",
+  "pinned": null,
+  "steps": [
+    {
+      "id": "validate",
+      "title": "Validation (okb validate --all)",
+      "status": "pass",
+      "summary": "no errors (2 warnings don't block a merge; okb validate --all lists them)",
+      "problems": []
+    },
+    {
+      "id": "quotes",
+      "title": "Quotes are still in their sources",
+      "status": "pass",
+      "summary": "every checked quote is still in its source",
+      "problems": []
+    },
+    {
+      "id": "verification",
+      "title": "Rules and extracted facts are verified",
+      "status": "pass",
+      "summary": "nothing is unverified, unsupported or waiting for approval",
+      "problems": []
+    },
+    {
+      "id": "competency-questions",
+      "title": "Competency questions are still answered (okb cq check)",
+      "status": "pass",
+      "summary": "5 of 6 questions get the expected answer (1 question with no answer stored)",
+      "problems": []
+    },
+    {
+      "id": "okb-version",
+      "title": "okb version",
+      "status": "pass",
+      "summary": "installed <okb-version>; the KB pins no version (okbVersion in okb.json)",
+      "problems": []
+    }
+  ]
+}

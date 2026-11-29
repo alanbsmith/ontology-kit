@@ -711,7 +711,7 @@ EXPLAINED by design decisions (3)
   · Subclasses of 'PureEspresso' are named inconsistently: 'Espresso' includes 'espresso' but 'Americano', 'LongBlack', 'Lungo', 'Ristretto' don't. [naming-subclass-names-consistent] → d.8wg5vc
 
 Learn about any rule: okb explain <rule-id>   ·   add --why for reasons and sources
-(6 warning(s)/hint(s) from later steps are hidden until you get there; okb validate --all shows them. Errors are never hidden.)
+(12 warning(s)/hint(s) from later steps are hidden until you get there; okb validate --all shows them. Errors are never hidden.)
 $ okb status
 Espresso drinks  · 31 classes · 9 slots · 0 instances · 6 questions
 
@@ -888,7 +888,7 @@ EXPLAINED by design decisions (3)
   · Subclasses of 'PureEspresso' are named inconsistently: 'Espresso' includes 'espresso' but 'Americano', 'LongBlack', 'Lungo', 'Ristretto' don't. [naming-subclass-names-consistent] → d.8wg5vc
 
 Learn about any rule: okb explain <rule-id>   ·   add --why for reasons and sources
-(6 warning(s)/hint(s) from later steps are hidden until you get there; okb validate --all shows them. Errors are never hidden.)
+(12 warning(s)/hint(s) from later steps are hidden until you get there; okb validate --all shows them. Errors are never hidden.)
 $ okb status
 Espresso drinks  · 31 classes · 9 slots · 16 instances · 6 questions
 
@@ -978,6 +978,31 @@ Linked cq.s7b99r → Mocha (Class).
 ```
 
 ```console
+$ okb cq answer 1 --query '{"find":{"class":"PureEspresso"}}' --expect "House espresso"
+Stored the expected answer on cq.an5hqz.
+The ontology answers it today.
+$ okb cq answer 2 --query '{"traverse":{"from":"Cortado","slot":"espressoToMilkRatio"}}' --expect 1
+Stored the expected answer on cq.ffbmq8.
+The ontology answers it today.
+$ okb cq answer 3 --query '{"traverse":{"from":"Vertex cappuccino","slot":"contains"}}' --expect "Double shot,Steamed whole milk,Milk foam"
+Stored the expected answer on cq.tmq6hs.
+The ontology answers it today.
+$ okb cq answer 4 --query '{"traverse":{"from":"Breve","slot":"variationOf"}}' --expect Cappuccino,Latte
+Stored the expected answer on cq.pv8gg4.
+The ontology answers it today.
+$ okb cq answer 5 --query '{"find":{"class":"Drink","where":{"contains":"Chocolate syrup"}}}' --expect "Vertex mocha"
+Stored the expected answer on cq.s7b99r.
+The ontology answers it today.
+$ okb cq check
+1. Which drinks have no milk?: pass (House espresso)
+2. What's the difference between a cortado and a latte?: pass (1)
+3. What goes into a cappuccino?: pass (Double shot, Milk foam, Steamed whole milk)
+4. Which drinks are a variation of another drink?: pass (Cappuccino, Latte)
+5. Which drinks on the menu come with chocolate?: pass (Vertex mocha)
+6. How much does each drink cost?: no answer stored (okb cq answer 6 --query '...' --expect ...)
+```
+
+```console
 $ okb source add tutorial-src/sources/house-guide.md --id house-guide --title "Vertex Coffee house guide"
 Registered source house-guide: Vertex Coffee house guide
 Read 2 blocks (2 quotable) under 3 headings.
@@ -1026,11 +1051,13 @@ Vertex cortado fulfills rule.milk-drinks-have-milk.
 
 ```console
 $ okb validate --all
-✗ 0 error(s)   ! 1 warning(s)   i 6 hint(s)   · all checks
+✗ 0 error(s)   ! 2 warning(s)   i 6 hint(s)   · all checks
 
 WARNINGS: fix, or record a design decision explaining why not
   ! Competency question cq.4mz6a9 ("How much does each drink cost?") isn't linked to anything that answers it. [scope-cq-coverage]
       Fix: `okb cq link <cq> <Class|slot>...`, or add what's missing.
+  ! Competency question cq.4mz6a9 ("How much does each drink cost?") has no expected answer, so nothing checks that the ontology still answers it. [scope-cq-expected-answer]
+      Fix: `okb cq answer <n> --query '<JSON>' --expect A,B,C`.
 
 HINTS: worth a look
   i 'Cappuccino' has only one direct subclass ('Breve'). Is a sibling missing, or is the subclass really the same as its parent? [hier-single-child]
@@ -1166,7 +1193,7 @@ Espresso drinks  · 31 classes · 9 slots · 16 instances · 6 questions
      ○ Every remaining issue is fixed or explained in a design decision
      ? Someone who knows the domain has looked at it
 
-Validator (steps 1–8): ✗ 0  ! 1  i 6   okb validate for details
+Validator (steps 1–8): ✗ 0  ! 2  i 6   okb validate for details
 
 See the guide for this step: okb step
 ```

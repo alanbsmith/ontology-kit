@@ -1,7 +1,21 @@
 /** Shared by the ops modules. */
 
-/** Human-readable notes about what an operation did, including gentle warnings, so beginners learn as they go. */
-export type Notes = string[];
+/** A teaching tip: advice about what to do next, shown dimmed. It carries its own `kind`, so rendering never guesses from the text. */
+export interface Tip {
+  kind: "tip";
+  text: string;
+}
+
+/** One line about what an operation did: a plain string (a result or a warning) or a {@link Tip}. */
+export type Note = string | Tip;
+
+/** What an operation tells the user, including gentle warnings and tips, so beginners learn as they go. */
+export type Notes = Note[];
+
+export const tip = (text: string): Tip => ({ kind: "tip", text });
+
+/** The text of a note, for tests and plain output. */
+export const noteText = (n: Note): string => (typeof n === "string" ? n : n.text);
 
 export { an } from "../naming.ts";
 

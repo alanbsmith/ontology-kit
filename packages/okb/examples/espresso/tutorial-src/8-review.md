@@ -8,7 +8,7 @@ An ontology is only good if it does its job. This step is where you find out, an
 
 ## What you'll make
 
-Five of the six [competency questions](../../../../../docs/GLOSSARY.md#concept-competency-question) linked to the classes and slots that answer them. You'll also have two [rules](../../../../../docs/GLOSSARY.md#concept-prescriptive-vs-descriptive) from a house guide, one that narrows the other, a clean `validate --all` with no errors, and one warning you decide about.
+Five of the six [competency questions](../../../../../docs/GLOSSARY.md#concept-competency-question) linked to the classes and slots that answer them, each with a stored answer that `okb cq check` runs. You'll also have two [rules](../../../../../docs/GLOSSARY.md#concept-prescriptive-vs-descriptive) from a house guide, one that narrows the other, a clean `validate --all` with no errors, and two warnings you decide about.
 
 ## Link the questions
 
@@ -20,6 +20,19 @@ okb cq link 2 Cortado Latte espressoToMilkRatio texture
 okb cq link 3 Cappuccino contains
 okb cq link 4 variationOf Breve
 okb cq link 5 contains Chocolate Mocha
+```
+
+## Store the answers
+
+Linking says which parts answer a question. To prove they do, store the names each question should return with [`okb cq answer`](../../../../../docs/CLI.md#cmd-cq-answer), then run them all with [`okb cq check`](../../../../../docs/CLI.md#cmd-cq-check). A query is one JSON object: `find` (the instances of a class that match some slot values), `traverse` (what a slot gives for one class or instance) or `slots` (the slots a class has). Question 6 has nothing to query yet, so skip it:
+
+```okb
+okb cq answer 1 --query '{"find":{"class":"PureEspresso"}}' --expect "House espresso"
+okb cq answer 2 --query '{"traverse":{"from":"Cortado","slot":"espressoToMilkRatio"}}' --expect 1
+okb cq answer 3 --query '{"traverse":{"from":"Vertex cappuccino","slot":"contains"}}' --expect "Double shot,Steamed whole milk,Milk foam"
+okb cq answer 4 --query '{"traverse":{"from":"Breve","slot":"variationOf"}}' --expect Cappuccino,Latte
+okb cq answer 5 --query '{"find":{"class":"Drink","where":{"contains":"Chocolate syrup"}}}' --expect "Vertex mocha"
+okb cq check
 ```
 
 ## Add rules
@@ -68,13 +81,13 @@ okb review
 ## Read the output
 
 - **No errors.** An error means something is wrong. [How do I read and fix a finding?](../../../../../docs/learn/rules-and-findings.md) covers errors, warnings and hints. okb found none.
-- **One warning, left on purpose.** Question 6 asks "How much does each drink cost?", but nothing in the model answers it. Either add a `price` slot, or take the question out. In a real project, you'd decide now. Here it shows what a finding looks like.
+- **Two warnings, left on purpose, both about question 6.** It asks "How much does each drink cost?", but nothing in the model answers it. It has no linked parts and no stored answer. Either add a `price` slot and answer it, or take the question out. In a real project, you'd decide now. Here it shows what a finding looks like.
 - **Hints.** Breve is the only child of Latte and of Cappuccino, so okb asks if a sibling is missing. Nothing needs the five pure espresso drinks. Those are prompts to think, not faults.
 - **The review list.** `okb review` asks questions no program can answer, like "Is every cortado, by definition, a milk drink?"
 
 ## Check your work
 
-Run `okb status`. Steps 1 to 7 have a tick. Step 8 doesn't yet, because the price warning is still open and two items need a person to judge them:
+Run `okb status`. Steps 1 to 7 have a tick. Step 8 doesn't yet, because the price warnings are still open and two items need a person to judge them:
 
 ```okb
 okb status

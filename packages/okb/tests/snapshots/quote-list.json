@@ -1,0 +1,40 @@
+[
+  {
+    "id": "loc.vertex-coffee-house-guide-bdsph9",
+    "type": "SourceLocation",
+    "blockKind": "paragraph",
+    "createdAt": "2026-09-23T00:00:00Z",
+    "endLine": 5,
+    "headingPath": [
+      "Vertex Coffee house guide",
+      "Milk drinks"
+    ],
+    "lines": "5",
+    "locator": "Vertex Coffee house guide > Milk drinks",
+    "quote": "Every milk drink must contain milk or cream.",
+    "startLine": 5,
+    "updatedAt": "2026-09-23T00:00:00Z",
+    "citedBy": [
+      "rule.milk-drinks-have-milk"
+    ]
+  },
+  {
+    "id": "loc.vertex-coffee-house-guide-q2hn8f",
+    "type": "SourceLocation",
+    "blockKind": "paragraph",
+    "createdAt": "2026-09-23T00:00:00Z",
+    "endLine": 9,
+    "headingPath": [
+      "Vertex Coffee house guide",
+      "Breve"
+    ],
+    "lines": "9",
+    "locator": "Vertex Coffee house guide > Breve",
+    "quote": "A breve must use half-and-half, never whole milk.",
+    "startLine": 9,
+    "updatedAt": "2026-09-23T00:00:00Z",
+    "citedBy": [
+      "rule.breve-uses-half-and-half"
+    ]
+  }
+]

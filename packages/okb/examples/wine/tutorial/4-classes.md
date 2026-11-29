@@ -252,7 +252,7 @@ EXPLAINED by design decisions (2)
   · 'Bordeaux' has only one direct subclass ('Medoc'). Is a sibling missing, or is the subclass really the same as its parent? [hier-single-child] → d.8wg5vc
 
 Learn about any rule: okb explain <rule-id>   ·   add --why for reasons and sources
-(9 warning(s)/hint(s) from later steps are hidden until you get there; okb validate --all shows them. Errors are never hidden.)
+(15 warning(s)/hint(s) from later steps are hidden until you get there; okb validate --all shows them. Errors are never hidden.)
 ```
 
 You should see no errors and no warnings. The two hints say that some [sibling](../../../../../docs/GLOSSARY.md#concept-sibling) classes might overlap. You can leave them for now. Check the step:

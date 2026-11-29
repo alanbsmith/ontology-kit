@@ -3,7 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { OkbError } from "./errors.ts";
-import { compareNatural, readGraph, writeGraph } from "./layout.ts";
+import { compareNatural, finishSave, readGraph, saveInterrupted, writeGraph } from "./layout.ts";
 import { acquireLock, isLocked, waitUnlocked } from "./lock.ts";
 import { FORMAT_VERSION } from "./registry.ts";
 import * as naming from "./naming.ts";
@@ -65,7 +65,12 @@ export function nodeLabel(n: OkbNode): string {
 
 /** Every name-like field a node can be looked up by (a quote's text counts: its id has a random tag). */
 function lookupNames(n: OkbNode): string[] {
-  return [("name" in n && n.name) || "", ("text" in n && n.text) || "", ("title" in n && n.title) || "", ("quote" in n && typeof n.quote === "string" && n.quote) || ""];
+  // A hand-edited file can hold a number or object here; those can't be looked up by name, and must not reach key().
+  // Positions are fixed (name, text, title, quote): callers slice the first two, so a missing field stays as "".
+  return ["name", "text", "title", "quote"].map((f) => {
+    const v = (n as unknown as Record<string, unknown>)[f];
+    return typeof v === "string" ? v : "";
+  });
 }
 
 export { isRelationship };
@@ -95,6 +100,15 @@ export class Ontology {
   readonly rel = new Relationships(this);
   private outIdx = new Map<string, GraphEdge[]>();
   private incIdx = new Map<string, GraphEdge[]>();
+  /**
+   * Name index: `naming.key()` of each name-like field (see lookupNames) -> the nodes with that key, in node order.
+   * `find()` reads it instead of scanning every node. Kept current by reindex (load, removal), addNode and touch
+   * (every op that changes a node's name calls touch, see `rename`).
+   */
+  private nameIdx = new Map<string, OkbNode[]>();
+  /** The keys each node is indexed under, and its position in node order (buckets are kept sorted by it). */
+  private nameKeys = new Map<OkbNode, { keys: string[]; seq: number }>();
+  private nextSeq = 0;
 
   constructor(root: string, manifest: Manifest, nodes: readonly OkbNode[], edges: readonly GraphEdge[]) {
     this.root = root;
@@ -118,8 +132,30 @@ export class Ontology {
     // this was reading, the files may be a mix of old and new, so read again.
     for (let attempt = 0; ; attempt++) {
       waitUnlocked(root);
+      // A marker means a save started and may not have finished. Taking the lock waits out a save still running (it
+      // removes the marker before it lets go) and, if the saver is gone, finishes the save under the lock.
+      if (saveInterrupted(root)) {
+        Ontology.recover(root);
+        continue;
+      }
       const ont = Ontology.read(root);
+      if (saveInterrupted(root)) continue; // a save began while we read
       if (attempt >= 3 || !isLocked(root)) return ont;
+    }
+  }
+
+  private static recover(root: string): void {
+    let release: () => void;
+    try {
+      release = acquireLock(root);
+    } catch (e) {
+      if (e instanceof OkbError) throw e;
+      throw new OkbError(`The last save of ${root} was interrupted and okb can't finish it: ${(e as Error).message}. Run any okb command that changes this folder where you can write to it.`);
+    }
+    try {
+      finishSave(root);
+    } finally {
+      release();
     }
   }
 
@@ -133,6 +169,7 @@ export class Ontology {
     const release = acquireLock(root);
     let result: T;
     try {
+      finishSave(root); // the lock is ours, so a marker is a save that was interrupted
       result = fn(Ontology.read(root));
     } catch (e) {
       release();
@@ -197,6 +234,50 @@ export class Ontology {
     this.outIdx = new Map();
     this.incIdx = new Map();
     for (const e of this.edges) this.indexEdge(e);
+    this.nameIdx = new Map();
+    this.nameKeys = new Map();
+    this.nextSeq = 0;
+    for (const n of this.nodes) this.indexName(n);
+  }
+
+  /** Index a node under the keys of its current names, as the last in node order. */
+  private indexName(n: OkbNode): void {
+    const keys = [...new Set(lookupNames(n).map(naming.key).filter(Boolean))];
+    this.nameKeys.set(n, { keys, seq: this.nextSeq++ });
+    for (const k of keys) {
+      const bucket = this.nameIdx.get(k);
+      if (bucket) bucket.push(n);
+      else this.nameIdx.set(k, [n]);
+    }
+  }
+
+  /** A node's name changed in place: move it to the keys of its new names, keeping buckets in node order. */
+  private reindexName(n: OkbNode): void {
+    const entry = this.nameKeys.get(n);
+    if (!entry) return; // not (or no longer) one of this ontology's nodes
+    const keys = [...new Set(lookupNames(n).map(naming.key).filter(Boolean))];
+    for (const k of entry.keys) {
+      if (keys.includes(k)) continue;
+      const bucket = this.nameIdx.get(k);
+      const at = bucket?.indexOf(n) ?? -1;
+      if (bucket && at >= 0) bucket.splice(at, 1);
+      if (bucket && !bucket.length) this.nameIdx.delete(k);
+    }
+    for (const k of keys) {
+      if (entry.keys.includes(k)) continue;
+      const bucket = this.nameIdx.get(k);
+      if (!bucket) this.nameIdx.set(k, [n]);
+      else {
+        bucket.push(n);
+        bucket.sort((a, b) => (this.nameKeys.get(a)?.seq ?? 0) - (this.nameKeys.get(b)?.seq ?? 0));
+      }
+    }
+    entry.keys = keys;
+  }
+
+  /** The nodes (in node order) any of whose names has this key. */
+  private byKey(k: string): readonly OkbNode[] {
+    return k ? this.nameIdx.get(k) ?? [] : [];
   }
 
   private indexEdge(e: GraphEdge): void {
@@ -288,7 +369,7 @@ export class Ontology {
     const direct = this.byId.get(ref);
     if (direct && ok(direct)) return direct;
     const k = naming.key(ref);
-    let hits = this.nodes.filter((n) => ok(n) && k && lookupNames(n).some((x) => naming.key(x) === k));
+    let hits = this.byKey(k).filter(ok);
     if (hits.length === 0 && /^\d+$/.test(ref) && ts) {
       // A bare number is a position in `okb cq list` / `okb decision list` (display order; ids carry no number),
       // or, for ids made before okb-lpg/3, the number inside `cq.3` / `d.3`.
@@ -316,7 +397,7 @@ export class Ontology {
     const what = ts ? ts.join(" or ") : "node";
     if (ts) {
       const wanted = ts;
-      const other = this.nodes.find((n) => !wanted.includes(n.type) && k && lookupNames(n).slice(0, 2).some((x) => naming.key(x) === k));
+      const other = this.byKey(k).find((n) => !wanted.includes(n.type) && lookupNames(n).slice(0, 2).some((x) => naming.key(x) === k));
       if (other) {
         const extra = other.type === "Instance" && ts.includes("Class")
           ? " Instances can't have subclasses or be used as a class (rule inst-are-leaves); if you need that, make it a class."
@@ -386,16 +467,22 @@ export class Ontology {
    * the same value, so a command that creates a node and edits it afterwards leaves the two
    * equal. The CLI wraps each command in this; nesting reuses the outer read. A library caller
    * that calls ops directly without it still gets a fresh read per addNode/touch, which is fine.
+   * An async `fn` keeps the read until its promise settles.
    * @internal
    */
   tick<T>(fn: () => T): T {
     if (this.opTime !== null) return fn();
     this.opTime = timestamp();
+    let result: T;
     try {
-      return fn();
-    } finally {
+      result = fn();
+    } catch (e) {
       this.opTime = null;
+      throw e;
     }
+    if (result instanceof Promise) return result.finally(() => (this.opTime = null)) as T;
+    this.opTime = null;
+    return result;
   }
 
   /**
@@ -408,6 +495,7 @@ export class Ontology {
     // Never before createdAt: a question or decision added in the same second as another was stamped a second later.
     const now = this.opTime ?? timestamp();
     node.updatedAt = node.createdAt && node.createdAt > now ? node.createdAt : now;
+    this.reindexName(node);
   }
 
   /** @internal */
@@ -424,6 +512,7 @@ export class Ontology {
     node.updatedAt = now;
     this._nodes.push(node);
     this.byId.set(node.id, node);
+    this.indexName(node);
     return node;
   }
 

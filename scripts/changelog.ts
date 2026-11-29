@@ -112,31 +112,57 @@ function run(cmd: string, args: string[]): string {
 /** The newest `v*` tag before `to`, or undefined if there is none (the first release). */
 export function previousTag(to: string): string | undefined {
   try {
-    return run("git", ["describe", "--tags", "--abbrev=0", "--match", "v*", `${to}^`]) || undefined;
+    return run("git", ["describe", "--tags", "--abbrev=0", "--match", "v*", "--exclude", "v*-*", `${to}^`]) || undefined;
   } catch {
     return undefined;
   }
 }
 
-/** The pull requests merged into the first-parent history in `from..to`, found through the GitHub API. */
-export function mergedPrs(from: string, to: string): MergedPr[] {
-  const shas = run("git", ["log", "--first-parent", "--format=%H", `${from}..${to}`]).split("\n").filter(Boolean);
-  const byNumber = new Map<number, MergedPr>();
-  for (const sha of shas) {
-    const found = JSON.parse(run("gh", ["api", `repos/{owner}/{repo}/commits/${sha}/pulls`])) as {
-      number: number;
-      title: string;
-      body: string | null;
-      html_url: string;
-      merged_at: string | null;
-      user: { login: string };
-    }[];
-    for (const pr of found) {
-      if (!pr.merged_at) continue;
-      byNumber.set(pr.number, { number: pr.number, title: pr.title, body: pr.body, url: pr.html_url, author: pr.user.login });
+interface ApiPr {
+  number: number;
+  title: string;
+  body: string | null;
+  html_url: string;
+  merged_at: string | null;
+  user: { login: string };
+  head?: { ref: string };
+  base?: { ref: string };
+}
+
+/** What `mergedPrs` reads from outside, so a test can stub both: the commits in a range, and the PRs GitHub ties to one. */
+export interface PrSources {
+  commits(from: string, to: string): string[];
+  pullsOf(sha: string): ApiPr[];
+}
+
+const realSources: PrSources = {
+  commits: (from, to) => run("git", ["log", "--format=%H", `${from}..${to}`]).split("\n").filter(Boolean),
+  pullsOf: (sha) => JSON.parse(run("gh", ["api", `repos/{owner}/{repo}/commits/${sha}/pulls`])) as ApiPr[],
+};
+
+/**
+ * The pull requests merged in `from..to`, found through the GitHub API. It walks every commit in the range, not just
+ * the first-parent line: after the alpha branch is merged into main, the first-parent line is one merge commit, and
+ * the PRs that landed on alpha are on the second parent. PRs are deduplicated by number. That costs one API call per
+ * commit (a few hundred per release, well inside the hourly limit).
+ *
+ * `/commits/{sha}/pulls` also returns the PR whose branch contains the commit, so the umbrella PR that merges an
+ * integration branch into main comes back for every commit it carries, next to the small PR that put the commit on that
+ * branch. An umbrella PR is dropped when another PR in the range was merged into its head branch (its changes are
+ * listed through those PRs). An integration branch whose commits have no PRs of their own, such as a milestone branch
+ * of cherry-picks, has nothing to drop, and its one PR is listed.
+ */
+export function mergedPrs(from: string, to: string, sources: PrSources = realSources): MergedPr[] {
+  const byNumber = new Map<number, ApiPr>();
+  for (const sha of sources.commits(from, to)) {
+    for (const pr of sources.pullsOf(sha)) {
+      if (pr.merged_at) byNumber.set(pr.number, pr);
     }
   }
-  return [...byNumber.values()];
+  const bases = new Set([...byNumber.values()].map((pr) => pr.base?.ref).filter((ref) => ref !== undefined));
+  return [...byNumber.values()]
+    .filter((pr) => !(pr.head && bases.has(pr.head.ref)))
+    .map((pr) => ({ number: pr.number, title: pr.title, body: pr.body, url: pr.html_url, author: pr.user.login }));
 }
 
 function main(argv: string[]): void {

@@ -2,6 +2,7 @@
 // the difference between the original draft and the correction. Pure text in, text out; nothing here
 // stores anything.
 import type { Modality } from "@ontology-kit/reader";
+import { tip, type Notes } from "./ops/common.ts";
 
 const MODALITY = /\b(MUST\s+NOT|SHOULD\s+NOT|MUST|SHOULD|MAY)\b/gi;
 const keyword = (m: string): string => m.toUpperCase().replace(/\s+/g, " ");
@@ -86,13 +87,15 @@ export function statedModality(statement: string): Modality | null {
 /** A double-quoted shell argument. */
 export const shellQuote = (s: string): string => `"${s.replace(/(["\\$`])/g, "\\$1")}"`;
 
-export const GENERIC_NOTE_TIP =
-  'Tip: add a note so a reviewer sees why, not just the verdict: --note "<one sentence naming the word or number you changed>". Skip it when the correction speaks for itself.';
-export const UNSUPPORTED_NOTE_TIP =
-  'Tip: add --note "<which part of the statement the quote doesn\'t support>". One sentence naming the word or claim; don\'t restate UNSUPPORTED.';
+export const GENERIC_NOTE_TIP = tip(
+  'Tip: add a note so a reviewer sees why, not just the verdict: --note "<one sentence naming the word or number you changed>". Skip it when the correction speaks for itself.',
+);
+export const UNSUPPORTED_NOTE_TIP = tip(
+  'Tip: add --note "<which part of the statement the quote doesn\'t support>". One sentence naming the word or claim; don\'t restate UNSUPPORTED.',
+);
 
 /** Lines to print after OVERREACH with no --note. */
-export function overreachNoteTips(id: string, original: string, corrected: string, extra: string): string[] {
+export function overreachNoteTips(id: string, original: string, corrected: string, extra: string): Notes {
   const s = suggestNote(original, corrected);
   if (!s) return [GENERIC_NOTE_TIP];
   return [`Suggested note: ${s}`, `To store it: okb verify ${id} --status OVERREACH --corrected ${shellQuote(corrected)} --note ${shellQuote(s)}${extra}`];

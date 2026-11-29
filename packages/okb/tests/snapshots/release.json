@@ -1,0 +1,27 @@
+{
+  "version": "1.0.0",
+  "previous": null,
+  "manifest": {
+    "id": "espresso-drinks",
+    "version": "1.0.0",
+    "title": "Espresso drinks",
+    "datasets": {
+      "docs": {
+        "path": "tutorial-src/sources",
+        "description": "1 source file that quotes in the ontology cite.",
+        "files": {
+          "house-guide.md": "890e698133f16f108f8d37370d48d3162ee563067786a68e672cd75e5448dac7"
+        }
+      },
+      "ontology": {
+        "path": ".",
+        "description": "okb graph (okb-lpg/3): 108 nodes and 188 edges. Pinned files only; the folder also holds manifest.json, releases/ and RELEASES.md.",
+        "files": {
+          "edges.jsonl": "5514eac351bcdcc0a0f40ea84c5f7b5834c9505048b9acbb6575da563917ec80",
+          "nodes.jsonl": "5d067ef38d6a269b17372fda058d6eb9a4036179c6bac4cc4ce3124c48c74a4b",
+          "okb.json": "339d2ac7afb6ce27afb4cc362fca09e0f72f4303aa24cf9c2ea41283750bf567"
+        }
+      }
+    }
+  }
+}

@@ -1,7 +1,7 @@
 /** One relationship value at a time, with edge properties (okb link / unlink). */
 import * as naming from "../naming.ts";
 import { OkbError, type Ontology, edgeProps, type EdgePropertyDecl, type Literal } from "@ontology-kit/reader";
-import type { Notes } from "./common.ts";
+import { tip, type Notes } from "./common.ts";
 import { assign, findSlotFor, parseAssignments } from "./values.ts";
 
 function coerceEdgeValue(decl: EdgePropertyDecl, raw: string, relName: string): Literal {
@@ -62,9 +62,9 @@ export function link(ont: Ontology, fromRef: string, relRef: string, toRef: stri
   for (const k of o.clear ?? []) delete edge[k];
   const missing = decls.filter((d) => d.required && edge[d.name] === undefined).map((d) => d.name);
   const shown = Object.entries(edgeProps(edge)).map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join(", ");
-  const notes = [`${existing ? "Updated" : "Linked"} (${ont.label(edge.from)})-[:${edge.type}${shown ? ` {${shown}}` : ""}]->(${ont.label(edge.to)})`];
+  const notes: Notes = [`${existing ? "Updated" : "Linked"} (${ont.label(edge.from)})-[:${edge.type}${shown ? ` {${shown}}` : ""}]->(${ont.label(edge.to)})`];
   if (missing.length) notes.push(`Still required on this edge: ${missing.join(", ")}.`);
-  if (!props.rule && !edge.rule && ont.ofType("Rule").length) notes.push(`Tip: if a documented rule justifies this link, add --rule <rule id> so the edge shares its quote and verification.`);
+  if (!props.rule && !edge.rule && ont.ofType("Rule").length) notes.push(tip(`Tip: if a documented rule justifies this link, add --rule <rule id> so the edge shares its quote and verification.`));
   return notes;
 }
 

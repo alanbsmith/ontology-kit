@@ -180,6 +180,35 @@ $ okb cq set 1 --status answerable
 | `--text` | text | New wording. |
 | `--status` | draft or answerable | Whether the ontology can answer it yet. |
 
+<a id="cmd-cq-answer"></a>
+#### okb cq answer
+
+Stores the answer a question should get: a query (one JSON object) and the names it must return. The query is `{"find": {"class": ..., "where": {slot: value}}}` (instances of a class), `{"traverse": {"from": ..., "slot": ...}}` (what a slot gives for one thing) or `{"slots": {"of": ...}}` (a thing's slots). `okb cq check` runs it later.
+
+```bash
+$ okb cq answer 6 --query '{"traverse":{"from":"Chateau Morgon","slot":"produces"}}' --expect "Chateau Morgon Beaujolais"
+```
+
+##### Arguments
+
+| Argument | Type | Description |
+| --- | --- | --- |
+| `<number>` | number | The question's number. |
+| `--query` | JSON | The query to run. |
+| `--expect` | list | The names it must return, separated by commas. |
+| `--exact` | flag | Fail on a name that isn't listed (the default). |
+| `--includes` | flag | Pass as long as the listed names are there. |
+
+<a id="cmd-cq-check"></a>
+#### okb cq check
+
+Runs each question's stored query and compares the names with the expected answer. Prints pass, fail (with the missing and extra names) or no answer stored for each question, and exits non-zero when any fails. `okb check` includes it.
+
+```bash
+$ okb cq check
+$ okb cq check --json
+```
+
 <a id="cmd-cq-remove"></a>
 #### okb cq remove
 
@@ -468,6 +497,21 @@ $ okb property add body --on Wine --type Enumerated --values light,medium,full -
 | `--card` | single or multiple | Whether it holds one value or several. |
 | `--desc` | text | A one-line description. |
 
+<a id="cmd-property-set"></a>
+#### okb property set
+
+Changes a property. It takes the flags `okb slot set` takes.
+
+```bash
+$ okb property set body --desc "How heavy the wine feels"
+```
+
+##### Arguments
+
+| Argument | Type | Description |
+| --- | --- | --- |
+| `<property>` | slot | The property to change. |
+
 <a id="cmd-relationship"></a>
 ### okb relationship
 
@@ -490,6 +534,21 @@ $ okb relationship add maker --from Wine --to Winery --card single
 | `--from` | class | The class the relationship starts at. |
 | `--to` | class | The class it points to. |
 | `--card` | single or multiple | Whether it holds one target or several. |
+
+<a id="cmd-relationship-set"></a>
+#### okb relationship set
+
+Changes a relationship. It takes the flags `okb slot set` takes, and `--from` and `--to` name the classes.
+
+```bash
+$ okb relationship set maker --card single --min 1
+```
+
+##### Arguments
+
+| Argument | Type | Description |
+| --- | --- | --- |
+| `<relationship>` | slot | The relationship to change. |
 
 <a id="cmd-relationship-inverse"></a>
 #### okb relationship inverse
@@ -762,22 +821,42 @@ $ okb diagram --out diagram.md
 <a id="cmd-export"></a>
 ### okb export
 
-Writes the ontology as JSON or as openCypher, ready for Neo4j, Neptune or Memgraph. Instances become nodes labeled with their classes.
+Writes the ontology as JSON, as openCypher, or as CSV files for the Neo4j and Neptune bulk loaders (okb writes files and never connects to a database). Instances become nodes labeled with their classes.
 
 ```bash
 $ okb export --format cypher --out wine.cypher
+$ okb export --format neo4j-csv --out wine-neo4j
+$ okb export --format cypher --since 1.0.0 --out wine-1.1.0.cypher
 ```
 
 #### Arguments
 
 | Argument | Type | Description |
 | --- | --- | --- |
-| `--format` | json or cypher | The output format. Defaults to json. |
-| `--out` | path | Write to this file instead of printing. |
+| `--format` | json, cypher, neo4j-csv or neptune-csv | The output format. Defaults to json. The two CSV formats are bulk-loader files (`neo4j-admin database import`, Neptune bulk loader) and write several files into the folder --out names. |
+| `--out` | path | Write to this file instead of printing. For neo4j-csv and neptune-csv it is a folder, which is required. |
+| `--style` | batched or simple | For cypher: batched (default) is a constraint plus UNWIND/MERGE batches you can load again; simple is one readable CREATE per node and edge, for an empty database. |
+| `--since` | release or git ref | For cypher: write a change set instead of a full load. It moves a database loaded from that earlier release to this folder's release: MERGE for what was added or changed, removed properties, DETACH DELETE for removed nodes and deletes for removed relationships, behind a guard that stops before changing anything unless the database's (:OkbRelease) node holds that version. The folder must be at its latest release (`okb release`). Use the same flags as the full export. |
 | `--with-schema` | flag | Include classes and slots, not only instances. |
 | `--no-inherited` | flag | Leave out values an instance inherits from its class. |
 | `--no-rules` | flag | Leave out extracted rules. |
 | `--include-unverified` | flag | Include rules and quotes that haven't been verified. |
+
+<a id="cmd-query"></a>
+### okb query
+
+Runs one query against the ontology and prints what it returns, the same every time, for a person or a script. The query is the one-key JSON object `okb cq answer` stores, so a query that works here can be stored with `okb cq answer` unchanged. It never changes the ontology. To look at one thing, use `okb show`.
+
+```bash
+$ okb query '{"find":{"class":"Drink"}}'
+$ okb query '{"slots":{"of":"Drink"}}' --json
+```
+
+#### Arguments
+
+| Argument | Type | Description |
+| --- | --- | --- |
+| `<json>` | JSON | The query: an object with one key, `find`, `traverse` or `slots`. |
 
 <a id="cmd-docs"></a>
 ### okb docs
@@ -1125,7 +1204,7 @@ $ okb remove genre --type Slot
 <a id="cmd-drift"></a>
 ### okb drift
 
-Compares quotes with the documents they came from and reports quotes that no longer match.
+Finds near-duplicate quotes across the ontologies in the folders you name, which usually means one source was quoted twice or two ontologies drifted apart. It compares quotes with each other, not with their source documents; for that, run `okb source refresh --all`.
 
 ```bash
 $ okb drift .

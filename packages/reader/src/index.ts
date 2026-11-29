@@ -12,6 +12,10 @@ export { Ontology, FORMAT, MANIFEST, findRoot, nodeLabel, nameOrText, literalVal
 export { OkbError } from "./errors.ts";
 export { Relationships, isRelationship, edgeProps } from "./relationships.ts";
 export type { LinkSpec } from "./relationships.ts";
+export { MAX_DEPTH, checkQuery, query, queryFind, queryGet, querySlots, queryTraverse, resultNames } from "./query.ts";
+export type {
+  FindQuery, GetResult, NodeHit, Query, QueryResult, QueryValue, SlotHit, SlotsQuery, TraverseHit, TraverseQuery,
+} from "./query.ts";
 export { NODE_TYPES, STRUCTURAL_EDGE_TYPES, PROVENANCE_EDGE_TYPES, isStructuralEdgeType, isProvenanceEdgeType } from "./edge-types.ts";
 export { fold, key, rawTokens, relType, slug, stripAccents, tokens } from "./naming.ts";
 export {

@@ -23,7 +23,7 @@ nodeTypes:
   - {name: Ontology, origin: operational, models: concept.scope, required: [id, name],
      description: "Exactly one per ontology (id 'ontology'). Holds scope (domain, purpose, users, maintainers, outOfScope), conventions, reuseReviewed, and kind ('application' or 'terminological')."}
   - {name: CompetencyQuestion, origin: ontology101, models: concept.competency-question, required: [id, text],
-     description: "A question the ontology must answer. status: draft | answerable."}
+     description: "A question the ontology must answer. status: draft | answerable. answer (`okb cq answer`): {query, expect[], match: exact | includes}, a declarative find/traverse/slots query and the names it must return, which `okb cq check` evaluates."}
   - {name: Term, origin: ontology101, models: concept.class, required: [id, text],
      description: "A Step-3 brainstorm term. disposition: undecided | class | slot | instance | value | synonym | out-of-scope."}
   - {name: ReusedOntology, origin: ontology101, models: concept.ontology, required: [id, name, decision],
@@ -135,6 +135,13 @@ nodeProperties:
   CompetencyQuestion:
     text: {type: string}
     status: {enum: [draft, answerable]}
+    answer:
+      type: object
+      required: [query, expect]
+      properties:
+        query: {type: object}
+        expect: {$ref: "#/$defs/Strings"}
+        match: {enum: [exact, includes]}
   Term:
     text: {type: string}
     disposition: {enum: [undecided, class, slot, instance, value, synonym, out-of-scope]}

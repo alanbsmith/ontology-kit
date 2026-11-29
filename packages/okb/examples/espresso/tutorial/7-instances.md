@@ -181,7 +181,7 @@ EXPLAINED by design decisions (3)
   · Subclasses of 'PureEspresso' are named inconsistently: 'Espresso' includes 'espresso' but 'Americano', 'LongBlack', 'Lungo', 'Ristretto' don't. [naming-subclass-names-consistent] → d.8wg5vc
 
 Learn about any rule: okb explain <rule-id>   ·   add --why for reasons and sources
-(6 warning(s)/hint(s) from later steps are hidden until you get there; okb validate --all shows them. Errors are never hidden.)
+(12 warning(s)/hint(s) from later steps are hidden until you get there; okb validate --all shows them. Errors are never hidden.)
 
 Espresso drinks  · 31 classes · 9 slots · 16 instances · 6 questions
 
