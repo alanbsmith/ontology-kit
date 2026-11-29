@@ -40,6 +40,10 @@ Walks a subject-matter expert or a pull request reviewer through confirming that
 
 Start it by asking `I'm the subject-matter expert, help me review the KB`. See [Sign off on a KB](../build/sign-off.md) for what it asks and records, and [Maintain a KB with a team](../build/maintaining.md) for the commands it runs.
 
+## query-kb
+
+Teaches an agent to answer questions from a KB that the [MCP server](https://github.com/alanbsmith/ontology-kit/blob/main/packages/mcp/README.md) serves: call `describe_ontology` first, then `find` and `get`, follow links with `traverse`, list what must hold with `list_rules`, quote the rule and its source, read a rule's modality and caveats, and say "the KB doesn't cover this" instead of guessing. It works with whichever evidence mode the server runs in. Unlike the five above, it ships in the `@ontology-kit/mcp` package, in `packages/mcp/skills/query-kb`, at that package's version, and `okb skills install` doesn't install it yet. Copy the folder into your skills folder for a host that has no MCP skills support.
+
 ## Install the skills
 
 The skills come in the same package as `okb`, so one command installs them all at the version that matches your okb:

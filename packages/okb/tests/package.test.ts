@@ -158,11 +158,11 @@ describe("published packages", { skip: SKIP }, () => {
   });
 
   it("ships the MCP server as compiled code and a bin, at the same version, with the reader as a normal dependency", () => {
-    for (const f of ["package.json", "README.md", "LICENSE", "bin/okb-mcp.js", "dist/cli.js", "dist/index.js", "dist/index.d.ts"]) {
+    for (const f of ["package.json", "README.md", "LICENSE", "bin/okb-mcp.js", "dist/cli.js", "dist/index.js", "dist/index.d.ts", "skills/query-kb/SKILL.md"]) {
       assert.ok(mcpFiles.includes(f), `${f} is in the tarball`);
     }
     for (const f of mcpFiles) {
-      assert.match(f, /^(package\.json|README\.md|LICENSE|bin\/|dist\/)/, `unexpected file ${f}`);
+      assert.match(f, /^(package\.json|README\.md|LICENSE|bin\/|dist\/|skills\/)/, `unexpected file ${f}`);
       assert.doesNotMatch(f, /(^|\/)(tests|fixtures|examples|src)\/|(?<!\.d)\.ts$|\.map$/, `unwanted file ${f}`);
     }
     const read = (dir: string) => JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
