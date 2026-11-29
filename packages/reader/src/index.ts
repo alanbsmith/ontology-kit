@@ -12,7 +12,7 @@ export { Ontology, FORMAT, MANIFEST, findRoot, nodeLabel, nameOrText, literalVal
 export { OkbError } from "./errors.ts";
 export { Relationships, isRelationship, edgeProps } from "./relationships.ts";
 export type { LinkSpec } from "./relationships.ts";
-export { MAX_DEPTH, checkQuery, query, queryFind, queryGet, querySlots, queryTraverse, resultNames } from "./query.ts";
+export { checkQuery, query, queryFind, queryGet, querySlots, queryTraverse, resultNames } from "./query.ts";
 export type {
   FindQuery, GetResult, NodeHit, Query, QueryResult, QueryValue, SlotHit, SlotsQuery, TraverseHit, TraverseQuery,
 } from "./query.ts";

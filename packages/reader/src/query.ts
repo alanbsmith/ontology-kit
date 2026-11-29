@@ -56,7 +56,7 @@ const SHAPES: ReadonlyMap<string, string[]> = new Map([
   ["slots", ["of"]],
 ]);
 /** The most hops a traversal takes. */
-export const MAX_DEPTH = 3;
+const MAX_DEPTH = 3;
 
 const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
 // okb's cq compare (packages/okb/src/cqanswer.ts) normalizes names the same way; keep the two definitions equal.
