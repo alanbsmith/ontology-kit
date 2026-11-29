@@ -1,7 +1,8 @@
 // The read-only query layer (issue #182, decision 0034): the stored cq shapes, the kept MCP behaviors, and get.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { describe, it } from "node:test";
 import {
   OkbError, Ontology, checkQuery, query, queryFind, queryGet, querySlots, queryTraverse, resultNames,
@@ -170,6 +171,23 @@ describe("query correctness on a small graph", () => {
   it("a start listed twice gives each hit once", () => {
     assert.deepEqual(queryTraverse(ont, { from: ["M", "M", "Lone"], slot: "feeds" }).map((h) => h.name), ["B", "B"], "M and Lone each inherit it once");
     assert.equal(queryTraverse(ont, { from: ["A", "A"], slot: "feeds" }).length, 1);
+  });
+});
+
+describe("results sort the same in every locale", () => {
+  const script = `
+    import { Ontology, queryFind, resultNames, query } from ${JSON.stringify(pathToFileURL(join(PKG, "src", "index.ts")).href)};
+    const node = (type, id, name) => ({ type, id, name });
+    const o = Ontology.fromData(
+      [node("Ontology", "ontology", "t"), node("Class", "c.x", "X"), node("Instance", "i.2", "Same"), node("Instance", "i.1", "Same"), node("Instance", "i.z", "zebra"), node("Instance", "i.a", "\u00c4pfel"), node("Instance", "i.y", "yak")],
+      ["i.2", "i.1", "i.z", "i.a", "i.y"].map((i) => ({ from: i, type: "INSTANCE_OF", to: "c.x" })),
+    );
+    console.log(JSON.stringify([queryFind(o, { class: "X" }).map((h) => h.id), resultNames(query(o, { find: { class: "X" } }))]));`;
+  const inLocale = (lang: string) => JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", script], { encoding: "utf8", env: { ...process.env, LANG: lang, LC_ALL: lang, LANGUAGE: lang } }));
+  it("orders by a fixed locale with the id breaking ties, whatever LANG is", () => {
+    const en = inLocale("en_US.UTF-8");
+    assert.deepEqual(en, [["i.a", "i.1", "i.2", "i.y", "i.z"], ["\u00c4pfel", "Same", "yak", "zebra"]]);
+    assert.deepEqual(inLocale("sv_SE.UTF-8"), en);
   });
 });
 

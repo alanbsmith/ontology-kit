@@ -59,8 +59,13 @@ const SHAPES: ReadonlyMap<string, string[]> = new Map([
 export const MAX_DEPTH = 3;
 
 const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
+// okb's cq compare (packages/okb/src/cqanswer.ts) normalizes names the same way; keep the two definitions equal.
 const norm = (s: string) => s.trim().toLowerCase();
-const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
+/** One collation for every result, so `--json` order and cq names don't change with the process's LANG. */
+const collator = new Intl.Collator("en");
+const byText = (a: string, b: string) => collator.compare(a, b) || (a < b ? -1 : a > b ? 1 : 0);
+/** By name, then id (a property value has none, so it sorts as ""). */
+const byName = (a: { name: string; id?: string }, b: { name: string; id?: string }) => byText(a.name, b.name) || byText(a.id ?? "", b.id ?? "");
 
 /** Check a query's shape and return it typed, or throw an `OkbError` saying what is wrong. Names aren't looked up here. */
 export function checkQuery(q: unknown): Query {
@@ -108,7 +113,7 @@ export function query(ont: Ontology, q: unknown): QueryResult {
 
 /** The distinct names in a result, sorted: the list `okb cq answer` compares with `expect`. */
 export function resultNames(r: QueryResult): string[] {
-  return [...new Set(r.hits.map((h) => h.name))].sort((a, b) => a.localeCompare(b));
+  return [...new Set(r.hits.map((h) => h.name))].sort(byText);
 }
 
 const hit = (ont: Ontology, id: string): NodeHit => {
