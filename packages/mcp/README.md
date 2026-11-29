@@ -1,0 +1,93 @@
+# @ontology-kit/mcp
+
+An [MCP](https://modelcontextprotocol.io) server that gives an agent a knowledge base built with [okb](https://ontology-kit.dev). The agent can look up classes, instances and relationships, follow links, and read the rules a document states, each with the evidence behind it. It reads the KB's folder and changes nothing in it.
+
+It isn't published yet. Until it is, run it from a checkout of this repository.
+
+## Run it
+
+```bash
+node packages/mcp/src/cli.ts packages/okb/examples/wine
+```
+
+The server speaks MCP over stdio, so you start it from an MCP client, for example in a client's settings:
+
+```json
+{ "mcpServers": { "wine": { "command": "okb-mcp", "args": ["path/to/ontology-folder"] } } }
+```
+
+The folder is the one that holds `okb.json`, `nodes.jsonl` and `edges.jsonl`. The server reads it with [`@ontology-kit/reader`](../reader/README.md), so any okb format version the reader loads works, including folders still on `nodes.json` and `edges.json` (`okb-lpg/1` and `okb-lpg/2`) and the current `okb-lpg/3`.
+
+| Option                                                  | What it does                                                                                    |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `--quotes full\|locator\|none`                          | How much of each rule's evidence the agent sees (see below). Default `full`.                    |
+| `--include-unverified`                                  | Also serve rules that haven't been verified (see below).                                        |
+| `--read-source`                                         | Also serve `read_source`, which returns the text of a cited document.                           |
+| `--snapshot-id <id>` and `--snapshot-version <version>` | Report which data this server serves, as a resource the agent never sees. Give both or neither. |
+
+## Tools
+
+| Tool                | What it does                                                                                                                                                              |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `describe_ontology` | An overview: what the KB covers, the class tree, properties, relationships and how many rules it holds. Call it first.                                                    |
+| `find`              | Search by words, or filter: `class` for the members of a class, `where` for values a thing has (`"*"` for any value), `allows` for values a class permits.                |
+| `get`               | Everything about one class, instance, property, relationship, rule or source: description, properties, relationships with their conditions, and the rules that govern it. |
+| `traverse`          | Follow one relationship from one or more starting points, forward or backward, up to three hops.                                                                          |
+| `list_rules`        | The rules, filtered by what they govern, by modality or by text. A class includes the rules of its parent classes.                                                        |
+| `read_source`       | With `--read-source` only: one section of a cited document by heading, or a range of lines.                                                                               |
+
+Names are forgiving: `Segmented Control`, `segmentedcontrol` and an id all find the same class, and a name that matches nothing comes back with similar names.
+
+`find`, `get` and `traverse` read the KB through the reader's query layer (`queryFind`, `queryGet`, `queryTraverse` and `querySlots`), so a question gets the same answer here as from `okb query` and a stored competency question. The server adds what the layer leaves out on purpose: free-text search, the `allows` filter, name matching that ignores punctuation, evidence modes and the text a model reads. The tools' text isn't a stable interface and may change in any release. Their names and arguments follow this package's version.
+
+## Evidence modes
+
+An okb rule cites a verbatim quote from a source document. `--quotes` decides what the agent sees of it. The KB always keeps the quote.
+
+| Mode      | The agent sees                                                       |
+| --------- | -------------------------------------------------------------------- |
+| `full`    | The quote and where it came from.                                    |
+| `locator` | Where it came from (document, heading, line, link) and not the text. |
+| `none`    | Neither. The rule's statement and any caveat about it stay.          |
+
+In `locator` and `none` the quote text doesn't reach the agent by any route. It isn't searchable, `get` on a source lists locations or nothing, and the tool descriptions don't promise evidence the mode withholds. Use them to test whether an agent does well with the structure alone.
+
+## Unverified rules
+
+By default the server serves only verified rules, the same test `okb export` uses: `verification.status` is `SUPPORTED`. It holds back every other rule, each relationship link whose `rule` property points at one, and each quote that only held-back rules cite. Nothing of them is in the data the tools read, so nothing can leak. The server prints how much it held back to standard error when it starts. `--include-unverified` serves them, each marked with its status.
+
+## Use it from code
+
+The package's one export lets a program start the server itself, for example an evaluation runner that serves a KB to the agent it is testing.
+
+```ts
+import { createServer, loadForServing, SNAPSHOT_URI } from "@ontology-kit/mcp";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+
+const { ontology, held } = loadForServing("path/to/ontology-folder", { includeUnverified: false });
+console.error(`holding back ${held.rules} rules and ${held.links} links`);
+
+const server = createServer(ontology, {
+  evidence: "locator", // "full" (default), "locator" or "none"
+  readSource: false, // also serve read_source
+  snapshot: { id: "lumen-demo", version: "2026-01-01" }, // served at SNAPSHOT_URI, never as a tool
+});
+await server.connect(new StdioServerTransport());
+```
+
+| Export                                                    | What it is                                                                                                                                                          |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `loadForServing(folder, options?)`                        | Loads a folder with the reader and, unless `includeUnverified` is set, returns a view without the unverified rules. Returns `{ ontology, held: { rules, links } }`. |
+| `createServer(ontology, options?)`                        | Builds the `McpServer` for the reader's `Ontology`. It serves the ontology as given, so pass the one `loadForServing` returned to keep unverified rules out.        |
+| `SNAPSHOT_URI`                                            | `eval-kit://snapshot`, the resource that reports the `snapshot` option as JSON `{"id", "version"}`.                                                                 |
+| `EVIDENCE_MODES`, `Evidence`                              | The three modes, and their type.                                                                                                                                    |
+| `ServerOptions`, `Snapshot`, `HeldBack`, `ServingOptions` | The option and result types.                                                                                                                                        |
+| `OkbMcpError`                                             | The error for a bad folder or an unknown name. Tool calls return it to the agent as a tool error.                                                                   |
+
+## Development
+
+```bash
+pnpm --filter @ontology-kit/mcp test
+```
+
+The tests run the server on a small fictional fixture (`tests/fixtures/lumen`, a UI kit), on a hand-built KB with rules in every verification state, on a KB built by the okb CLI, and on the wine and espresso examples. The fixture is in the current format. Rebuild it with the okb CLI rather than editing its files, and check it with `okb validate --all`.
