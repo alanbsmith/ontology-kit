@@ -1,0 +1,125 @@
+// read_source: the text of a cited source document, by heading or by line range.
+// The ontology cites where things came from (document, heading, line); this lets an agent
+// open that place without the ontology holding the text itself.
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import type { Ontology } from "@ontology-kit/reader";
+import { OkbMcpError } from "./errors.ts";
+import { bag, displayName, resolve } from "./graph.ts";
+
+export interface ReadSourceArgs {
+  /** Name or id of a source document, such as "Button" or "src.button". */
+  source: string;
+  /** A heading to read, or a path of headings ("Examples › Grow Prop"). Reads to the next heading of the same or a higher level. */
+  heading?: string | undefined;
+  /** A line range such as "40-72", or one line. 1-based, inclusive. */
+  lines?: string | undefined;
+}
+
+/** Most characters one call returns, so a huge example can't flood the agent's context. */
+export const DEFAULT_MAX_CHARS = 12_000;
+
+interface Heading {
+  level: number;
+  text: string;
+  /** Ancestor headings from the top, ending with this one. */
+  path: string[];
+  /** 1-based line of the heading. */
+  line: number;
+}
+
+const norm = (s: string) => s.replace(/[`*_]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+
+function headingsOf(lines: string[]): Heading[] {
+  const out: Heading[] = [];
+  const stack: { level: number; text: string }[] = [];
+  let fence: string | null = null;
+  lines.forEach((raw, i) => {
+    const fenceMark = /^\s*(```+|~~~+)/.exec(raw)?.[1];
+    if (fenceMark) {
+      if (fence === null) fence = fenceMark[0]!;
+      else if (fenceMark[0] === fence) fence = null;
+      return;
+    }
+    if (fence !== null) return;
+    const m = /^(#{1,6})\s+(.+?)\s*#*\s*$/.exec(raw);
+    if (!m) return;
+    const level = m[1]!.length;
+    while (stack.length && stack[stack.length - 1]!.level >= level) stack.pop();
+    stack.push({ level, text: m[2]! });
+    out.push({ level, text: m[2]!, path: stack.map((s) => s.text), line: i + 1 });
+  });
+  return out;
+}
+
+function parseLines(spec: string, total: number): [number, number] {
+  const m = /^\s*(\d+)\s*(?:[-–—:]\s*(\d+))?\s*$/.exec(spec);
+  if (!m) throw new OkbMcpError(`lines must look like "40-72" or "40", not "${spec}".`);
+  const start = Number(m[1]);
+  const end = m[2] ? Number(m[2]) : start;
+  if (start < 1 || end < start) throw new OkbMcpError(`lines "${spec}" is not a valid range.`);
+  if (start > total) throw new OkbMcpError(`The document has ${total} lines; ${start} is past the end.`);
+  return [start, Math.min(end, total)];
+}
+
+export function readSource(ont: Ontology, args: ReadSourceArgs, maxChars = DEFAULT_MAX_CHARS): string {
+  const src = resolve(ont, args.source, ["Source"]);
+  const title = displayName(src);
+  const localPath = typeof bag(src).localPath === "string" ? String(bag(src).localPath) : "";
+  if (!localPath) throw new OkbMcpError(`${title} has no local file to read.`);
+  // A source's path is relative to the ontology folder, and stays inside it.
+  const file = path.resolve(ont.root, localPath);
+  if (path.relative(path.resolve(ont.root), file).startsWith("..")) throw new OkbMcpError(`The file for ${title} isn't available (${localPath}).`);
+  if (!existsSync(file)) throw new OkbMcpError(`The file for ${title} isn't available (${localPath}).`);
+  const all = readFileSync(file, "utf8").split("\n");
+  const total = all.length;
+
+  const heads = headingsOf(all);
+  const outline = () =>
+    heads.map((h) => `${"  ".repeat(Math.max(0, h.level - 1))}${h.text} (line ${h.line})`).join("\n");
+
+  let start: number;
+  let end: number;
+  if (args.lines) {
+    [start, end] = parseLines(args.lines, total);
+  } else if (args.heading) {
+    const want = args.heading.split(/\s*[›>]\s*/).map(norm).filter(Boolean);
+    const hits = heads.filter((h) => {
+      const p = h.path.map(norm);
+      return want.every((w, i) => p[p.length - want.length + i] === w);
+    });
+    if (hits.length === 0) {
+      throw new OkbMcpError(`No heading "${args.heading}" in ${title}. Headings:\n${outline()}`);
+    }
+    if (hits.length > 1) {
+      const list = hits.map((h) => `  ${h.path.join(" › ")} (line ${h.line})`).join("\n");
+      throw new OkbMcpError(`"${args.heading}" matches ${hits.length} headings in ${title}; give a longer path or use lines:\n${list}`);
+    }
+    const h = hits[0]!;
+    const next = heads.find((x) => x.line > h.line && x.level <= h.level);
+    start = h.line;
+    end = next ? next.line - 1 : total;
+  } else {
+    return `${title}: ${total} lines. Headings:\n${outline()}\n\nCall again with heading or lines to read part of it.`;
+  }
+
+  let body = all.slice(start - 1, end);
+  while (body.length && body[body.length - 1]!.trim() === "") body.pop();
+  let shownEnd = start + body.length - 1;
+  let text = body.join("\n");
+  let note = "";
+  if (text.length > maxChars) {
+    let used = 0;
+    let keep = 0;
+    for (const line of body) {
+      if (used + line.length + 1 > maxChars && keep > 0) break;
+      used += line.length + 1;
+      keep++;
+    }
+    body = body.slice(0, keep);
+    text = body.join("\n");
+    shownEnd = start + keep - 1;
+    note = `\n\n[Stopped at line ${shownEnd} of ${end}. Call again with lines="${shownEnd + 1}-${end}" to continue.]`;
+  }
+  return `${title}, lines ${start}-${shownEnd}${args.heading && !args.lines ? ` (${args.heading})` : ""}:\n\n${text}${note}`;
+}
