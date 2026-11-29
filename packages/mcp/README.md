@@ -56,6 +56,8 @@ In `locator` and `none` the quote text doesn't reach the agent through the tools
 
 `read_source` only opens files inside the ontology folder. It follows a symbolic link only when the file it points to is also inside the folder. It refuses the folder's own files: `okb.json`, `nodes.jsonl`, `edges.jsonl`, the older `nodes.json` and `edges.json`, and anything whose name starts with `.okb` (the lock and save files).
 
+A source's `localPath` shows in `find` and `get`, and `find` searches it, only when `--read-source` is on. Without `read_source` the agent has no use for a file path.
+
 ## Unverified rules
 
 By default the server serves only verified rules, the same test `okb export` uses: `verification.status` is `SUPPORTED`. It holds back every other rule, each relationship link whose `rule` property points at one, and each quote that only held-back rules cite. Nothing of them is in the data the tools read, so nothing can leak. The server prints how much it held back to standard error when it starts. `--include-unverified` serves them, each marked with its status.

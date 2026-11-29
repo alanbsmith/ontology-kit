@@ -173,7 +173,7 @@ test("evidence modes: a source lists quotes, locations or nothing", () => {
   assert.match(source("full"), /3 quoted passages:\n\s+“Modals must trap focus/);
   assert.match(source("locator"), /3 cited locations:\n\s+Accessibility, line 16/);
   assert.doesNotMatch(source("locator"), /“/);
-  assert.equal(source("none"), "Source: Modal (docs/modal.md)");
+  assert.equal(source("none"), "Source: Modal");
 });
 
 test("evidence modes: the overview describes its provenance accurately", () => {
@@ -183,9 +183,18 @@ test("evidence modes: the overview describes its provenance accurately", () => {
 });
 
 test("sources can be found and looked up by their title", () => {
-  assert.match(find(ont, { type: "source" }), /3 matches:\n- source Button \(docs\/button\.md\)/);
+  assert.match(find(ont, { type: "source" }), /3 matches:\n- source Button\n/);
   assert.match(get(ont, "Segmented Control", "full"), /^Class:/); // the class, not its source document
-  assert.match(get(ont, "source:Segmented Control", "none"), /^Source: Segmented Control \(docs\/segmented-control\.md\)/);
+  assert.match(get(ont, "source:Segmented Control", "none"), /^Source: Segmented Control$/);
+});
+
+test("a source's file path is shown, and searchable, only when read_source is on", () => {
+  assert.doesNotMatch(find(ont, { type: "source" }), /docs\//);
+  assert.doesNotMatch(get(ont, "source:Modal", "locator"), /docs\//);
+  assert.match(find(ont, { type: "source", query: "docs" }), /^No matches/);
+  assert.match(find(ont, { type: "source" }, "full", true), /- source Button \(docs\/button\.md\)/);
+  assert.match(get(ont, "source:Modal", "none", true), /^Source: Modal \(docs\/modal\.md\)/);
+  assert.match(find(ont, { type: "source", query: "docs" }, "full", true), /source Modal \(docs\/modal\.md\)/);
 });
 
 test("evidence modes: the three modes are exactly full, locator and none", () => {

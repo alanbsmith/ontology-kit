@@ -113,7 +113,7 @@ export function createServer(ont: Ontology, { evidence = "full", readSource: wit
         limit: z.number().int().min(1).max(200).optional().describe("Maximum results (default 25)"),
       },
     },
-    async (args) => run(() => find(ont, args, evidence)),
+    async (args) => run(() => find(ont, args, evidence, withReadSource)),
   );
 
   server.registerTool(
@@ -124,7 +124,7 @@ export function createServer(ont: Ontology, { evidence = "full", readSource: wit
         `relationships (with conditions), ${words.get}. Accepts a name or id.`,
       inputSchema: { name: z.string().describe("Name or id, such as Button, lumen-web, or rule.modals-must-trap-focus-while-open") },
     },
-    async ({ name }) => run(() => get(ont, name, evidence)),
+    async ({ name }) => run(() => get(ont, name, evidence, withReadSource)),
   );
 
   server.registerTool(

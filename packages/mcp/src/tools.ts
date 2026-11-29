@@ -219,11 +219,11 @@ function tokens(query: string): string[] {
   return query.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length > 1 && !STOPWORDS.has(t));
 }
 
-function searchText(ont: Ontology, n: OkbNode, evidence: Evidence): { name: string; own: string; cited: string } {
+function searchText(ont: Ontology, n: OkbNode, evidence: Evidence, showPaths: boolean): { name: string; own: string; cited: string } {
   const b = bag(n);
   // A rule's name is a clipped sentence, so it counts as its own text, not as a name worth ranking on.
   const name = n.type === "Rule" ? "" : [displayName(n), ...asStrings(b.synonyms)].filter(Boolean).join(" ").toLowerCase();
-  const own = [String(b.description ?? ""), String(b.statement ?? ""), n.type === "Rule" ? String(b.name ?? "") : "", n.type === "Source" ? String(b.localPath ?? "") : ""]
+  const own = [String(b.description ?? ""), String(b.statement ?? ""), n.type === "Rule" ? String(b.name ?? "") : "", showPaths && n.type === "Source" ? String(b.localPath ?? "") : ""]
     .join(" ").toLowerCase();
   // Quote text is only searchable when the reader can see quotes.
   const cited = evidence === "full" ? citationsFor(ont, n.id).map((c) => c.quote).join(" ").toLowerCase() : "";
@@ -257,7 +257,11 @@ function permits(ont: Ontology, node: OkbNode, slot: OkbNode, wanted: Wanted): b
   return asStrings(bag(slot).allowedValues).some((v) => squash(v) === squash(String(wanted)));
 }
 
-export function find(ont: Ontology, args: FindArgs, evidence: Evidence = "full"): string {
+/**
+ * `showPaths` says whether a source's `localPath` appears in results, and in what a search matches. It is on
+ * only when `read_source` is served; otherwise the agent has no use for a file path.
+ */
+export function find(ont: Ontology, args: FindArgs, evidence: Evidence = "full", showPaths = false): string {
   const limit = Math.max(1, Math.min(args.limit ?? DEFAULT_LIMIT, 200));
   const typeNames = args.type ? [args.type.charAt(0).toUpperCase() + args.type.slice(1)] : ["Class", "Instance", "Slot", "Rule"];
   let pool = ont.nodes.filter((n) => typeNames.includes(n.type));
@@ -303,7 +307,7 @@ export function find(ont: Ontology, args: FindArgs, evidence: Evidence = "full")
     const typeOrder = ["Class", "Instance", "Slot", "Rule", "Source"];
     const scored = pool
       .map((n) => {
-        const t = searchText(ont, n, evidence);
+        const t = searchText(ont, n, evidence, showPaths);
         // A word in the name counts most, then the node's own text; a quote it merely cites counts least.
         let score = words.reduce(
           (s, w) => s + (t.name.includes(w) ? 3 : 0) + (t.own.includes(w) ? 2 : 0) + (!t.own.includes(w) && t.cited.includes(w) ? 1 : 0),
@@ -323,12 +327,12 @@ export function find(ont: Ontology, args: FindArgs, evidence: Evidence = "full")
   if (ranked.length === 0) {
     return `No matches${args.query ? ` for "${args.query}"` : ""}. Try fewer words, or describe_ontology to see what exists.`;
   }
-  const lines = ranked.slice(0, limit).map((n) => findLine(ont, n));
+  const lines = ranked.slice(0, limit).map((n) => findLine(ont, n, showPaths));
   const more = ranked.length > limit ? [`… ${ranked.length - limit} more (raise limit, or narrow with type/class/where).`] : [];
   return [`${ranked.length} match${ranked.length === 1 ? "" : "es"}:`, ...lines, ...more].join("\n");
 }
 
-function findLine(ont: Ontology, n: OkbNode): string {
+function findLine(ont: Ontology, n: OkbNode, showPaths: boolean): string {
   const b = bag(n);
   switch (n.type) {
     case "Class": {
@@ -354,20 +358,20 @@ function findLine(ont: Ontology, n: OkbNode): string {
       return `- rule [${b.modality}] ${clip(String(b.statement ?? b.name), 140)}${governs ? ` (governs ${governs})` : ""} (${n.id})`;
     }
     default:
-      return `- ${kindOf(n)} ${displayName(n)}${b.localPath ? ` (${b.localPath})` : ""}`;
+      return `- ${kindOf(n)} ${displayName(n)}${showPaths && b.localPath ? ` (${b.localPath})` : ""}`;
   }
 }
 
 // get -------------------------------------------------------------------
 
-export function get(ont: Ontology, ref: string, evidence: Evidence = "full"): string {
+export function get(ont: Ontology, ref: string, evidence: Evidence = "full", showPaths = false): string {
   const node = resolve(ont, ref);
   switch (node.type) {
     case "Class": return getClass(ont, node, evidence);
     case "Instance": return getInstance(ont, node, evidence);
     case "Slot": return getSlot(ont, node);
     case "Rule": return ruleLines(ont, node, evidence, "", { governs: true }).join("\n");
-    default: return getSource(ont, node, evidence);
+    default: return getSource(ont, node, evidence, showPaths);
   }
 }
 
@@ -487,9 +491,9 @@ function getSlot(ont: Ontology, slot: OkbNode): string {
   return out.join("\n");
 }
 
-function getSource(ont: Ontology, src: OkbNode, evidence: Evidence): string {
+function getSource(ont: Ontology, src: OkbNode, evidence: Evidence, showPaths: boolean): string {
   const s = bag(src);
-  const out = [`Source: ${s.title ?? s.name ?? src.id}${s.localPath ? ` (${s.localPath})` : ""}`];
+  const out = [`Source: ${s.title ?? s.name ?? src.id}${showPaths && s.localPath ? ` (${s.localPath})` : ""}`];
   const url = s.url ?? s.repoUrl;
   if (typeof url === "string") out.push(url);
   if (evidence === "none") return out.join("\n");
