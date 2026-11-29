@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
+import { OkbError } from "@ontology-kit/reader";
 import { csvField, toNeo4jCsv, toNeptuneCsv } from "../src/export-csv.ts";
 import type { ExportGraph } from "../src/export.ts";
 
@@ -119,6 +120,36 @@ describe("neptune-csv", () => {
     const rels = parseCsv(files["relationships.csv"]);
     assert.deepEqual(rels[0], [":ID", ":START_ID", ":END_ID", ":TYPE", "since:Long"]);
     assert.deepEqual(rels[1], ["KNOWS:a:b", "a", "b", "KNOWS", "2021"]);
+  });
+});
+
+describe("user data the files can't carry is an OkbError, and ambiguous ids are escaped", () => {
+  it("rejects a property name, a delimiter clash and a semicolon in a Neptune label as OkbError", () => {
+    const g = graph();
+    g.nodes[0].properties["a:b"] = "x";
+    assert.throws(() => toNeo4jCsv(g), OkbError);
+    assert.throws(() => toNeptuneCsv(g), OkbError);
+    const clash = graph({ nodes: [{ id: "a", labels: ["T"], properties: { okbId: "a", t: [";", "|", "\u001f"] } }], relationships: [] });
+    assert.throws(() => toNeo4jCsv(clash), (e: unknown) => e instanceof OkbError && /array delimiter/.test(e.message));
+    const semi = graph({ nodes: [{ id: "a", labels: ["A;B"], properties: { okbId: "a" } }], relationships: [] });
+    assert.throws(() => toNeptuneCsv(semi), (e: unknown) => e instanceof OkbError && /semicolon/.test(e.message));
+    assert.doesNotThrow(() => toNeo4jCsv(semi), "Neo4j picks another delimiter, so a semicolon is fine there");
+  });
+  it("gives two different links different Neptune ids when an id holds a colon", () => {
+    const g = graph({
+      nodes: [], relationships: [
+        { type: "T", from: "a:b", to: "c", properties: { n: 1 } },
+        { type: "T", from: "a", to: "b:c", properties: { n: 2 } },
+      ],
+    });
+    const rels = parseCsv(toNeptuneCsv(g).files["relationships.csv"]);
+    assert.equal(rels.length, 3, "both links kept");
+    assert.notEqual(rels[1][0], rels[2][0]);
+  });
+  it("writes a whole number past 2^53 as a double, not a long", () => {
+    const g = graph({ nodes: [{ id: "a", labels: [], properties: { okbId: "a", big: 2 ** 60, small: 5 } }], relationships: [] });
+    const [head] = parseCsv(toNeo4jCsv(g).files["nodes.csv"]);
+    assert.ok(head.includes("big:double") && head.includes("small:long"), head.join());
   });
 });
 

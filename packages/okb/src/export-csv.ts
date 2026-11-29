@@ -11,6 +11,7 @@
  * both loaders read as "no value". An empty string and an empty list are therefore the
  * same as a missing value in CSV (the Cypher export has the same effect for empty lists).
  */
+import { OkbError } from "@ontology-kit/reader";
 import { CYPHER_NODE_LABEL, type ExportGraph } from "./export.ts";
 
 export type CsvFormat = "neo4j-csv" | "neptune-csv";
@@ -30,7 +31,8 @@ const csvLine = (fields: string[]) => fields.map(csvField).join(",") + "\n";
 
 function kindOf(v: unknown): Kind {
   if (typeof v === "boolean") return "boolean";
-  if (typeof v === "number") return Number.isInteger(v) ? "long" : "double";
+  // A whole number past 2^53 has already lost digits in JSON, and one past 2^63 would overflow a long: write it as a double.
+  if (typeof v === "number") return Number.isSafeInteger(v) ? "long" : "double";
   return "string";
 }
 
@@ -74,7 +76,7 @@ const withoutId = ({ okbId: _id, ...rest }: Row): Row => rest;
 
 function guardNames(cols: Column[], where: string): void {
   const bad = cols.find((c) => /[:,\r\n\s]/.test(c.name));
-  if (bad) throw new Error(`Property name ${JSON.stringify(bad.name)} on ${where} has a colon, comma, space or newline in it, which the CSV headers can't carry. Rename the slot.`);
+  if (bad) throw new OkbError(`Property name ${JSON.stringify(bad.name)} on ${where} has a colon, comma, space or newline in it, which the CSV headers can't carry. Rename the slot.`);
 }
 
 // Neo4j
@@ -90,7 +92,7 @@ function arrayDelimiter(g: ExportGraph): string {
   }
   for (const r of g.relationships) for (const v of Object.values(r.properties)) if (Array.isArray(v)) texts.push(...v.map((x) => scalarText(x, "string")));
   const d = NEO4J_DELIMITERS.find((c) => !texts.some((t) => t.includes(c)));
-  if (!d) throw new Error("Every array delimiter okb can use appears in a label or a list value, so the files can't be split safely. Change the values.");
+  if (!d) throw new OkbError("Every array delimiter okb can use appears in a label or a list value, so the files can't be split safely. Change the values.");
   return d;
 }
 
@@ -166,6 +168,8 @@ export function toNeptuneCsv(g: ExportGraph): { files: CsvFiles; notes: string[]
   guardNames(nodeCols, "a node");
   // `okbId` is the node's :ID and also a String property, so queries match on it the same way in every format.
   const nodes = [csvLine([":ID", ":LABEL", "okbId:String", ...nodeCols.map(header)])];
+  const badLabel = g.nodes.flatMap((n) => n.labels).find((l) => l.includes(";"));
+  if (badLabel !== undefined) throw new OkbError(`Class name ${JSON.stringify(badLabel)} has a semicolon in it, which separates the labels of a node in Neptune's CSV format. Rename the class.`);
   g.nodes.forEach((n) => {
     nodes.push(csvLine([n.id, [CYPHER_NODE_LABEL, ...n.labels].join(";"), n.id, ...nodeCols.map((c) => neptuneCell(n.properties[c.name], { ...c, list: listCols.has(c.name) }))]));
   });
@@ -189,8 +193,12 @@ export function toNeptuneCsv(g: ExportGraph): { files: CsvFiles; notes: string[]
 
 // Shared
 
-/** Neptune needs an edge id, and the Cypher export merges on (from, type, to), so that triple is the id and a repeat collapses. */
-const relId = (r: { type: string; from: string; to: string }) => `${r.type}:${r.from}:${r.to}`;
+/**
+ * Neptune needs an edge id, and the Cypher export merges on (from, type, to), so that triple is the id and a repeat collapses.
+ * The parts are joined with `:`, and a `:` or `\` inside a part is escaped with `\`, so two different triples never share an
+ * id. An id without either character comes out as `type:from:to`.
+ */
+const relId = (r: { type: string; from: string; to: string }) => [r.type, r.from, r.to].map((p) => p.replace(/[\\:]/g, "\\$&")).join(":");
 
 /** One row per (type, from, to), last one wins, which is what MERGE in the Cypher export leaves. */
 function uniqueRels(g: ExportGraph) {
