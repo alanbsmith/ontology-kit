@@ -44,7 +44,7 @@ function makeCtx(commands: readonly Command[], opts: Record<string, any>, args: 
     },
     async mutateAsync(fn) {
       await Ontology.edit(dir, async (ont) => {
-        const notes = await fn(ont);
+        const notes = await ont.tick(() => fn(ont));
         ont.save();
         say(notes);
       });

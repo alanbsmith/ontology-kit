@@ -444,16 +444,22 @@ export class Ontology {
    * the same value, so a command that creates a node and edits it afterwards leaves the two
    * equal. The CLI wraps each command in this; nesting reuses the outer read. A library caller
    * that calls ops directly without it still gets a fresh read per addNode/touch, which is fine.
+   * An async `fn` keeps the read until its promise settles.
    * @internal
    */
   tick<T>(fn: () => T): T {
     if (this.opTime !== null) return fn();
     this.opTime = timestamp();
+    let result: T;
     try {
-      return fn();
-    } finally {
+      result = fn();
+    } catch (e) {
       this.opTime = null;
+      throw e;
     }
+    if (result instanceof Promise) return result.finally(() => (this.opTime = null)) as T;
+    this.opTime = null;
+    return result;
   }
 
   /**
