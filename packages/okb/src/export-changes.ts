@@ -17,7 +17,7 @@
  *   7. move the (:OkbRelease) version forward: last, so a script that stopped half-way still passes the guard
  * Every statement but the last is idempotent.
  */
-import { CYPHER_NODE_LABEL, RELEASE_LABEL, chunks, groupBy, ident, literal, mapLiteral, type ExportGraph, type ExportNode, type ExportRel, type ReleaseStamp } from "./export.ts";
+import { CYPHER_NODE_LABEL, RELEASE_LABEL, chunks, comment, groupBy, ident, literal, mapLiteral, type ExportGraph, type ExportNode, type ExportRel, type ReleaseStamp } from "./export.ts";
 
 export interface ChangeSetOptions {
   /** The release the database must be at, and the one the script moves it to. */
@@ -78,20 +78,20 @@ export function changeSetCypher(oldG: ExportGraph, newG: ExportGraph, o: ChangeS
     relationshipsAdded: addedRels.length, relationshipsChanged: changedRels.length, relationshipsRemoved: removedRels.length,
   };
   const out: string[] = [
-    `// ${o.to.ontology}: change set from ${o.from.version} to ${o.to.version}, written by okb (meta-KB ${newG.metaKbVersion})`,
-    `// Run it against a database loaded at version ${o.from.version} (a full export of ${o.from.version}, or the change sets before this one). It stops before changing anything at any other version.`,
-    `// ${summary.nodesAdded} node(s) added, ${summary.nodesChanged} changed, ${summary.nodesRemoved} removed; ${summary.relationshipsAdded} relationship(s) added, ${summary.relationshipsChanged} changed, ${summary.relationshipsRemoved} removed.`,
-    ...(o.flags ? [`// Made with ${o.flags}. Use the same flags for the full export this builds on.`] : []),
-    "// Run it with cypher-shell --fail-fast (its default) so the first error stops the run.",
+    comment(`${o.to.ontology}: change set from ${o.from.version} to ${o.to.version}, written by okb (meta-KB ${newG.metaKbVersion})`),
+    comment(`Run it against a database loaded at version ${o.from.version} (a full export of ${o.from.version}, or the change sets before this one). It stops before changing anything at any other version.`),
+    comment(`${summary.nodesAdded} node(s) added, ${summary.nodesChanged} changed, ${summary.nodesRemoved} removed; ${summary.relationshipsAdded} relationship(s) added, ${summary.relationshipsChanged} changed, ${summary.relationshipsRemoved} removed.`),
+    ...(o.flags ? [comment(`Made with ${o.flags}. Use the same flags for the full export this builds on.`)] : []),
+    comment("Run it with cypher-shell --fail-fast (its default) so the first error stops the run."),
     "",
-    `// 1. Guard. 1 / 0 is the error that stops the run: the database isn't at version ${o.from.version}.`,
+    comment(`1. Guard. 1 / 0 is the error that stops the run: the database isn't at version ${o.from.version}.`),
     `OPTIONAL MATCH (r:${RELEASE_LABEL} {ontology: ${literal(o.from.ontology)}})`,
     `WITH r, CASE WHEN r.version = ${literal(o.from.version)} THEN 1 ELSE 0 END AS atStartingVersion`,
     "RETURN 1 / atStartingVersion AS atStartingVersion;",
     "",
   ];
   const section = (title: string, empty: boolean) => {
-    if (!empty) out.push(`// ${title}`);
+    if (!empty) out.push(comment(title));
   };
 
   section("2. Delete removed relationships.", !removedRels.length);
@@ -146,7 +146,7 @@ export function changeSetCypher(oldG: ExportGraph, newG: ExportGraph, o: ChangeS
   }
 
   out.push(
-    `// 7. Move the database to version ${o.to.version}. Last, so a run that stopped earlier can be run again.`,
+    comment(`7. Move the database to version ${o.to.version}. Last, so a run that stopped earlier can be run again.`),
     `MATCH (r:${RELEASE_LABEL} {ontology: ${literal(o.from.ontology)}}) SET r.version = ${literal(o.to.version)}, r.ontology = ${literal(o.to.ontology)};`,
     "",
   );

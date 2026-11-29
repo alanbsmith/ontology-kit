@@ -205,3 +205,24 @@ describe("changeSetCypher on small graphs", () => {
     assert.doesNotMatch(cs.text, /SET n = row/);
   });
 });
+
+describe("comment lines in a script can't be ended by a name", () => {
+  const evil = "x\nMATCH (n) DETACH DELETE n;//";
+  const graph = (over: Partial<ExportGraph> = {}): ExportGraph => ({
+    format: "okb-export/2", ontology: evil, metaKbVersion: "m", notes: [`a note\r${evil}`, "line\u2028two\u2029three\u0085four"],
+    nodes: [{ id: "a", labels: ["T"], properties: { okbId: "a", name: "a" } }], relationships: [], ...over,
+  });
+  /** Every line that doesn't start a comment must be one the exporter meant to write. */
+  const stray = (text: string) => text.split(/\r\n|[\n\r\u2028\u2029\u0085\v\f]/).filter((l) => l && !l.startsWith("//") && !/^(CREATE|UNWIND|MERGE|MATCH|OPTIONAL|WITH|RETURN|\]|\s+\{|  )/.test(l) || /^MATCH \(n\) DETACH/.test(l));
+  it("the full script, in both styles, keeps a hostile name and note inside comments", async () => {
+    const { toCypher } = await import("../src/export.ts");
+    const release = { ontology: evil, version: "1.0.0\nMATCH (n) DETACH DELETE n;" };
+    for (const style of ["batched", "simple"] as const) assert.deepEqual(stray(toCypher(graph(), { style, release })), [], style);
+  });
+  it("the change set keeps a hostile name, version and flags inside comments", () => {
+    const from = { ontology: evil, version: "1.0.0\nDROP" };
+    const to = { ontology: evil, version: "1.1.0\r\nDROP" };
+    const { text } = changeSetCypher(graph(), graph({ nodes: [{ id: "b", labels: ["T"], properties: { okbId: "b" } }] }), { from, to, flags: `--x\n${evil}` });
+    assert.deepEqual(stray(text), []);
+  });
+});

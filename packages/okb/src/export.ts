@@ -309,12 +309,18 @@ export function releaseStatement(r: ReleaseStamp): string {
   return `MERGE (r:${RELEASE_LABEL} {ontology: ${literal(r.ontology)}}) SET r.version = ${literal(r.version)};`;
 }
 
+/**
+ * One `//` comment line. Names, notes and versions come from user data, and a line break in one would end the
+ * comment and run the rest as Cypher, so every control character and Unicode line break becomes a space.
+ */
+export const comment = (text: string): string => "// " + text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, " ");
+
 function header(g: ExportGraph, line: string): string[] {
-  return [`// ${g.ontology}: exported by okb (meta-KB ${g.metaKbVersion})`, line, ...g.notes.map((n) => `// ${n}`), ""];
+  return [comment(`${g.ontology}: exported by okb (meta-KB ${g.metaKbVersion})`), comment(line), ...g.notes.map(comment), ""];
 }
 
 function batchedCypher(g: ExportGraph, release?: ReleaseStamp): string {
-  const out = header(g, `// Every node carries the ${CYPHER_NODE_LABEL} label and okbId, and MERGE matches on them, so you can run this script again without clearing the database. Neptune has no constraints: drop the first statement there.`);
+  const out = header(g, `Every node carries the ${CYPHER_NODE_LABEL} label and okbId, and MERGE matches on them, so you can run this script again without clearing the database. Neptune has no constraints: drop the first statement there.`);
   out.push(`CREATE CONSTRAINT okb_id_unique IF NOT EXISTS FOR (n:${CYPHER_NODE_LABEL}) REQUIRE n.okbId IS UNIQUE;`, "");
   // Labels can't be parameters, so nodes go in one batch series per label set, edges per relationship type.
   const byLabels = groupBy(g.nodes, (n) => n.labels.join("\0"));
@@ -339,12 +345,12 @@ function batchedCypher(g: ExportGraph, release?: ReleaseStamp): string {
       );
     }
   }
-  if (release) out.push(`// The release this script loads: \`okb export --since ${release.version}\` change sets check it before they run.`, releaseStatement(release), "");
+  if (release) out.push(comment(`The release this script loads: \`okb export --since ${release.version}\` change sets check it before they run.`), releaseStatement(release), "");
   return out.join("\n");
 }
 
 function simpleCypher(g: ExportGraph, release?: ReleaseStamp): string {
-  const out = header(g, "// Every node carries okbId. To re-import, first run: MATCH (n) WHERE n.okbId IS NOT NULL DETACH DELETE n;");
+  const out = header(g, "Every node carries okbId. To re-import, first run: MATCH (n) WHERE n.okbId IS NOT NULL DETACH DELETE n;");
   for (const n of g.nodes) {
     const labels = n.labels.length ? ":" + n.labels.map(ident).join(":") : "";
     out.push(`CREATE (${labels} ${mapLiteral(n.properties)});`);
