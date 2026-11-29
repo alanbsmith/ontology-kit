@@ -156,6 +156,37 @@ test("a symbolic link can't lead out of the ontology folder", () => {
   }
 });
 
+test("the KB's own files can't be read, however the path is spelled", () => {
+  const root = mkdtempSync(path.join(tmpdir(), "okb-mcp-own-"));
+  try {
+    const own = ["okb.json", "nodes.jsonl", "edges.jsonl", "nodes.json", "edges.json", ".okb.lock", ".okb.saving.tmp", ".okb.anything"];
+    for (const f of own) writeFileSync(path.join(root, f), "# secret rule text\n");
+    writeFileSync(path.join(root, "notes.md"), "# Notes\n");
+    const spellings = [...own, "./nodes.jsonl", "docs/../nodes.jsonl", "NODES.JSONL", "Okb.Json", ".OKB.lock"];
+    const ont = Ontology.fromData(
+      [
+        { type: "Ontology", id: "ontology", name: "T" },
+        { type: "Source", id: "src.notes", title: "Notes", localPath: "notes.md" },
+        ...spellings.map((p, i) => ({ type: "Source", id: `src.own${i}`, title: `Own${i}`, localPath: p })),
+      ] as unknown as OkbNode[],
+      [],
+    );
+    spellings.forEach((p, i) => {
+      assert.throws(() => readSource(ont, root, { source: `Own${i}` }), (e) => e instanceof OkbMcpError && /isn't available/.test(e.message) && !/secret/.test(e.message), p);
+    });
+    // A link to one of them is refused too.
+    symlinkSync(path.join(root, "nodes.jsonl"), path.join(root, "alias.md"));
+    const aliased = Ontology.fromData(
+      [{ type: "Ontology", id: "ontology", name: "T" }, { type: "Source", id: "src.alias", title: "Alias", localPath: "alias.md" }] as unknown as OkbNode[],
+      [],
+    );
+    assert.throws(() => readSource(aliased, root, { source: "Alias" }), /isn't available/);
+    assert.match(readSource(ont, root, { source: "Notes" }), /Notes: 2 lines/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("reads the Lumen fixture's documents", () => {
   const lumen = loadForServing(LUMEN).ontology;
   const text = readSource(lumen, LUMEN, { source: "Button", heading: "Accessibility" });

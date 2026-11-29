@@ -54,7 +54,7 @@ An okb rule cites a verbatim quote from a source document. `--quotes` decides wh
 
 In `locator` and `none` the quote text doesn't reach the agent through the tools above. It isn't searchable, `get` on a source lists locations or nothing, and the tool descriptions don't promise evidence the mode withholds. Use them to test whether an agent does well with the structure alone. `read_source` is the exception: it returns the cited document's own text, quotes included, so don't turn it on (`--read-source`) when you use these modes to keep the text from the agent.
 
-`read_source` only opens files inside the ontology folder. It follows a symbolic link only when the file it points to is also inside the folder.
+`read_source` only opens files inside the ontology folder. It follows a symbolic link only when the file it points to is also inside the folder. It refuses the folder's own files: `okb.json`, `nodes.jsonl`, `edges.jsonl`, the older `nodes.json` and `edges.json`, and anything whose name starts with `.okb` (the lock and save files).
 
 ## Unverified rules
 

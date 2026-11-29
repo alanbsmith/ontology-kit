@@ -62,6 +62,13 @@ function parseLines(spec: string, total: number): [number, number] {
   return [start, Math.min(end, total)];
 }
 
+/** The KB's own files: its manifest, data, legacy data and the lock and save files. Compared case-insensitively, as a case-insensitive file system would resolve them. */
+const OWN_FILES = new Set(["okb.json", "nodes.jsonl", "edges.jsonl", "nodes.json", "edges.json"]);
+function isOwnFile(relative: string): boolean {
+  const name = relative.toLowerCase();
+  return OWN_FILES.has(name) || (name.startsWith(".okb") && !name.includes(path.sep));
+}
+
 /** `root` is the ontology folder: a source's `localPath` is relative to it. */
 export function readSource(ont: Ontology, root: string, args: ReadSourceArgs, maxChars = DEFAULT_MAX_CHARS): string {
   const src = resolve(ont, args.source, ["Source"]);
@@ -75,6 +82,7 @@ export function readSource(ont: Ontology, root: string, args: ReadSourceArgs, ma
   const realRoot = realpathSync(root);
   const realFile = realpathSync(file);
   const inside = path.relative(realRoot, realFile);
+  if (isOwnFile(inside) || isOwnFile(path.relative(realRoot, path.resolve(realRoot, localPath)))) throw unavailable;
   if (inside === "" || inside === ".." || inside.startsWith(`..${path.sep}`) || path.isAbsolute(inside)) throw unavailable;
   const all = readFileSync(realFile, "utf8").split("\n");
   const total = all.length;
