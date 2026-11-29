@@ -206,8 +206,3 @@ function uniqueRels(g: ExportGraph) {
   for (const r of g.relationships) m.set(relId(r), r);
   return [...m.values()];
 }
-
-export function toCsvFiles(g: ExportGraph, format: CsvFormat): { files: CsvFiles; notes: string[] } {
-  if (format === "neo4j-csv") return { files: toNeo4jCsv(g).files, notes: [] };
-  return toNeptuneCsv(g);
-}

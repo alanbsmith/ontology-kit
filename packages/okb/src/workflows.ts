@@ -10,7 +10,7 @@ import { duplicateQuotes, loadSourcePages, runChecks } from "./checks.ts";
 import { MetaKB, type Explainable } from "./metakb.ts";
 import { exportGraph, toCypher } from "./export.ts";
 import { changeSetCypher } from "./export-changes.ts";
-import { CSV_FORMATS, toCsvFiles, toNeo4jCsv, type CsvFiles, type CsvFormat } from "./export-csv.ts";
+import { CSV_FORMATS, toNeo4jCsv, toNeptuneCsv, type CsvFiles, type CsvFormat } from "./export-csv.ts";
 import { diffOntologies } from "./diff.ts";
 import { installSkills, skillsStatus } from "./skills.ts";
 import * as ops from "./ops.ts";
@@ -219,8 +219,9 @@ export function exportOntology(ont: Ontology, o: { format?: string; out?: string
     return { fmt, graph, text: cs.text, files: undefined, loadCommand: undefined, changes: cs.summary };
   }
   if (csv) {
-    const { files, notes } = toCsvFiles(graph, fmt as CsvFormat);
-    return { fmt, graph: { ...graph, notes: [...graph.notes, ...notes] }, text: "", files: files as CsvFiles, loadCommand: fmt === "neo4j-csv" ? toNeo4jCsv(graph).command : undefined, changes: undefined };
+    const neo4j = fmt === "neo4j-csv" ? toNeo4jCsv(graph) : undefined;
+    const { files, notes } = neo4j ? { files: neo4j.files, notes: [] as string[] } : toNeptuneCsv(graph);
+    return { fmt, graph: { ...graph, notes: [...graph.notes, ...notes] }, text: "", files: files as CsvFiles, loadCommand: neo4j?.command, changes: undefined };
   }
   const release = ont.manifest.version ? { ontology: ont.meta.name, version: ont.manifest.version } : undefined;
   return { fmt, graph, text: fmt === "cypher" ? toCypher(graph, { style: o.style as "batched" | "simple" | undefined, release }) : JSON.stringify(graph, null, 2) + "\n", files: undefined, loadCommand: undefined, changes: undefined };
