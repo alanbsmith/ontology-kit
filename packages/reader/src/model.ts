@@ -90,7 +90,8 @@ function readJson<T>(path: string, fallback: T): T {
 }
 
 export class Ontology {
-  root: string;
+  /** @internal */
+  readonly root: string;
   manifest: Manifest;
   // Changed only through addNode/addEdge/remove*, which keep the indexes current.
   private _nodes: OkbNode[];
