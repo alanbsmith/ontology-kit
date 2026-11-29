@@ -48,6 +48,8 @@ On each pull request the workflow:
 
 It needs no secrets. Its permissions are `contents: read` and `pull-requests: write` (for the comment), its actions are pinned to commit hashes, and it never puts text from the pull request into a shell script. A pull request from a fork has a read-only token, so there the result goes to the job summary and no comment is posted.
 
+If you serve the KB with [`@ontology-kit/mcp`](serve.md), the workflow has an optional step, commented out, that runs `okb-mcp check` on your KB. It asks each stored competency question through the server's tools, as an agent would, and fails the job when one no longer gets its answer. Remove the `#` marks to turn it on.
+
 To block merges on a failing check, require the job `Check the knowledge base` in your branch protection settings.
 
 ## What to read next

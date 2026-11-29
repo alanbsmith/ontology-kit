@@ -204,6 +204,14 @@ describe("published packages", { skip: SKIP }, () => {
     assert.deepEqual(out.withSource, ["describe_ontology", "find", "get", "list_rules", "read_source", "traverse"]);
   });
 
+  it("checks the wine example's competency questions through the installed okb-mcp", () => {
+    const wine = join(work, "wine");
+    cpSync(join(PKG, "examples", "wine"), wine, { recursive: true });
+    const out = run(join(install, "node_modules", ".bin", "okb-mcp"), ["check", wine], install);
+    assert.match(out, /^6\. Which wines does a given winery produce\?: pass \(Chateau Morgon Beaujolais\)$/m);
+    assert.doesNotMatch(out, /: fail|can't/);
+  });
+
   it("explains how to read a PDF when pdfjs-dist is not installed", () => {
     const pkgDir = join(install, "node_modules", "@ontology-kit", "okb");
     writeFileSync(join(install, "fake.pdf"), "not really a pdf");

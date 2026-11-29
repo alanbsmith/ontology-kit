@@ -9,6 +9,9 @@ import { loadForServing } from "./serving.ts";
 import { createServer } from "./server.ts";
 import { EVIDENCE_MODES, type Evidence } from "./tools.ts";
 
+// `okb-mcp check <folder>` asks the competency questions through the tools instead of starting the server.
+if (process.argv[2] === "check") process.exit(await (await import("./check-cli.ts")).main(process.argv.slice(3)));
+
 const USAGE = `Usage: okb-mcp <ontology-folder> [--quotes full|locator|none] [--include-unverified] [--read-source] [--no-skills]
                       [--snapshot-id <id> --snapshot-version <version>]
 

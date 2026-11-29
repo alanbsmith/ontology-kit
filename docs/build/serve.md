@@ -140,11 +140,21 @@ The server offers its skills through the [MCP skills extension](https://modelcon
 
 ## Competency questions as checks
 
-The [competency questions](../METHOD.md) you wrote while building the KB are the questions an agent should answer well. Today you can store the answer a question should get and check it against the KB's files. `okb cq answer` stores a query and the names it must return, and `okb cq check` runs every stored query and fails if an answer changed:
+The [competency questions](../METHOD.md) you wrote while building the KB are the questions an agent should answer well. `okb cq answer` stores a query and the names it must return, and `okb cq check` runs every stored query against the KB's files and fails if an answer changed:
 
 ```bash
 okb cq answer 6 --query '{"traverse":{"from":"Chateau Morgon","slot":"produces"}}' --expect "Chateau Morgon Beaujolais"
 okb cq check
 ```
 
-These checks read the files, not the server, so they tell you the KB is right and not what an agent does with it. See [Review and iterate](review.md) for more on questions and `okb query`.
+That check reads the files, so it tells you the KB is right and not what an agent can do with it. To ask the same questions through the server, run:
+
+```bash
+npx @ontology-kit/mcp check path/to/your-kb
+```
+
+It starts the server in the same process, turns each stored query into the tool call an agent would make (`find`, `traverse` or `get`), reads the names the tool lists and compares them with the expected names, the same way `okb cq check` does. The report and the exit codes match: 0 when every answered question passes, 1 when one fails. Add `--json` for the results as data and `--include-unverified` to serve unverified rules, as the server does.
+
+A stored query the tools can't ask, such as a `where` that needs several values for one property, shows as "can't be asked through the tools" with the reason. It counts as a failure, so the check never passes by skipping a question. To run the check on every pull request, see [Check a KB in CI](check-in-ci.md).
+
+See [Review and iterate](review.md) for more on questions and `okb query`.

@@ -65,6 +65,14 @@ jobs:
           cat "$RUNNER_TEMP/check.txt"
           exit "$status"
 
+      # Optional: ask the competency questions through the MCP server's tools, as an agent would, and not
+      # only against the files. Uncomment it if the KB is served with @ontology-kit/mcp. It needs the
+      # questions' answers stored (`okb cq answer`) and exits 1 when one fails. Add `continue-on-error: true`
+      # to report it without blocking the merge.
+      # - name: Run the competency questions through the MCP server
+      #   shell: bash
+      #   run: npx --yes @ontology-kit/mcp check "$KB_DIR"
+
       - name: Run okb diff against the base branch
         if: always()
         env:

@@ -73,6 +73,16 @@ It serves the bundled `query-kb` skill and every skill folder in `<ontology-fold
 
 The extension is new and the SDK this package builds on (`@modelcontextprotocol/sdk` 1.x) doesn't implement it yet. The server adds the methods itself on the protocol the SDK speaks, in the result shapes the extension defines, so a host that has the extension finds them after the usual `initialize`. Hosts that follow the extension's newer, stateless protocol revision (`server/discover`) need an SDK that speaks it.
 
+## Check competency questions through the tools
+
+`okb cq answer` stores the answer a competency question should get. `okb cq check` tests those answers against the files. `okb-mcp check` tests them through the server:
+
+```bash
+npx @ontology-kit/mcp check path/to/your-kb
+```
+
+It starts the server in the same process, asks each stored query as the tool call an agent would make (`find`, `traverse`, or `get` for a property's value), and compares the names the tool lists with the expected names. It prints the same lines as `okb cq check` and exits 0 when every answered question passes and 1 when one fails. `--json` prints the results as data, and `--include-unverified` serves unverified rules, as the server does. A stored query the tools can't ask is reported as "can't be asked through the tools", with the reason, and counts as a failure.
+
 ## Use it from code
 
 The package's one export lets a program start the server itself, for example an evaluation runner that serves a KB to the agent it is testing.
