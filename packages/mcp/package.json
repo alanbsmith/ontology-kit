@@ -1,0 +1,59 @@
+{
+  "name": "@ontology-kit/mcp",
+  "version": "0.2.0",
+  "license": "MIT",
+  "private": true,
+  "description": "An MCP server that serves an okb ontology to an agent as a queryable knowledge graph, with the rules and the source quotes behind them.",
+  "homepage": "https://ontology-kit.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alanbsmith/ontology-kit.git",
+    "directory": "packages/mcp"
+  },
+  "bugs": {
+    "url": "https://github.com/alanbsmith/ontology-kit/issues"
+  },
+  "keywords": [
+    "ontology",
+    "knowledge-graph",
+    "mcp",
+    "model-context-protocol",
+    "okb"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "development": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "okb-mcp": "bin/okb-mcp.js"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node src/cli.ts",
+    "typecheck": "tsc",
+    "test": "node --conditions=development --test --test-concurrency=1 \"tests/*.test.ts\"",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && node ../../scripts/rewrite-dts.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@ontology-kit/reader": "workspace:*",
+    "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "typescript": "^7.0.2"
+  }
+}

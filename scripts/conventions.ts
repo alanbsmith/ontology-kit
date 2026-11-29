@@ -8,6 +8,7 @@
 export const SCOPES = [
   "reader", // @ontology-kit/reader
   "okb", // @ontology-kit/okb, the CLI
+  "mcp", // @ontology-kit/mcp, the MCP server
   "ontology-kit", // the unscoped wrapper package
   "meta-kb", // the method, rules, glossary and decision guides
   "skills", // the shipped skills
