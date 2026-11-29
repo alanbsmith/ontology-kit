@@ -65,7 +65,14 @@ export interface Ctx {
   exit(code: number): void;
 }
 
-export interface Form {
+/** What a form says about its arguments: any of `min`, `max` or `require` needs the `usage` message that wrong arguments print. */
+type ArgumentRules =
+  | { usage: string; min?: number; max?: number; require?: string[] }
+  | { usage?: string; min?: undefined; max?: undefined; require?: undefined };
+
+export type Form = FormBase & ArgumentRules;
+
+interface FormBase {
   /** The subcommand word, if any: `add` for `okb cq add`. A form without one is the bare command. */
   sub?: string;
   description: string;
@@ -74,13 +81,7 @@ export interface Form {
   args: Arg[];
   /** The options this form parses (global `-C` and `--json` are always accepted). */
   options?: OptionSpecs;
-  /** The message when the arguments are wrong. Required wherever `min`, `max` or `require` is set. */
-  usage?: string;
-  /** Fewest and most positional arguments. */
-  min?: number;
-  max?: number;
-  /** Options that must be given. */
-  require?: string[];
+  // `usage`, `min`, `max` (fewest and most positional arguments) and `require` (options that must be given): see ArgumentRules.
   /** Left out of the help text and docs/CLI.md (an internal or deprecated form). */
   hidden?: boolean;
   /** One card on docs/CLI-CHEAT-SHEET.md. */
@@ -176,7 +177,7 @@ export function parseForm(form: Form, rest: readonly string[]): { opts: Record<s
     (form.min !== undefined && positionals.length < form.min) ||
     (form.max !== undefined && positionals.length > form.max) ||
     (form.require ?? []).some((k) => !opts[k]);
-  if (bad) throw new OkbError(form.usage!);
+  if (bad) throw new OkbError(form.usage ?? "");
   return { opts, args: positionals };
 }
 
