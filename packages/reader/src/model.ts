@@ -300,10 +300,12 @@ export class Ontology {
       : { type: "Ontology", id: "ontology", name: "", domain: "", purpose: "", users: [], maintainers: [], outOfScope: [], kind: "application", reuseReviewed: false };
   }
 
+  /** @internal */
   get conventions(): Conventions | undefined {
     return this.meta.conventions;
   }
 
+  /** @internal */
   get step(): number {
     return Number(this.manifest.currentStep ?? 1);
   }
@@ -604,17 +606,26 @@ export class Ontology {
     return seen;
   }
 
-  /** id plus all its ancestors. */
+  /**
+   * id plus all its ancestors.
+   * @internal
+   */
   up(id: string): Set<string> {
     return new Set([id, ...this.ancestors(id)]);
   }
 
-  /** a is b, or a (transitively) IS_A b. */
+  /**
+   * a is b, or a (transitively) IS_A b.
+   * @internal
+   */
   isSub(a: string, b: string): boolean {
     return a === b || this.ancestors(a).has(b);
   }
 
-  /** a and b can never share members: a declared DISJOINT_WITH pair covers them (directly or via ancestors). */
+  /**
+   * a and b can never share members: a declared DISJOINT_WITH pair covers them (directly or via ancestors).
+   * @internal
+   */
   disjointImplied(a: string, b: string): boolean {
     const ua = this.up(a);
     const ub = this.up(b);
@@ -632,14 +643,20 @@ export class Ontology {
     return out;
   }
 
-  /** Classes a node belongs to for slot purposes: an instance's classes, or a class and its ancestors. */
+  /**
+   * Classes a node belongs to for slot purposes: an instance's classes, or a class and its ancestors.
+   * @internal
+   */
   classContext(id: string): string[] {
     const n = this.byId.get(id);
     if (n?.type === "Rule") return [];
     return [...(n?.type === "Instance" ? this.instanceClasses(id) : this.up(id))];
   }
 
-  /** Whether following `type` edges from `from` ever reaches `to`. */
+  /**
+   * Whether following `type` edges from `from` ever reaches `to`.
+   * @internal
+   */
   reaches(from: string, to: string, type: string): boolean {
     const seen = new Set<string>();
     const stack = [from];
@@ -656,6 +673,7 @@ export class Ontology {
     return this.targets(id, "HAS_SLOT");
   }
 
+  /** @internal */
   slotsOfClasses(classes: Iterable<string>): string[] {
     const out: string[] = [];
     for (const c of classes) for (const s of this.ownSlots(c)) if (!out.includes(s)) out.push(s);
@@ -674,7 +692,10 @@ export class Ontology {
     return this.sources(slotId, "HAS_SLOT");
   }
 
-  /** Whether a slot belongs to anything: a class, or every Rule. */
+  /**
+   * Whether a slot belongs to anything: a class, or every Rule.
+   * @internal
+   */
   isAttached(slotId: string): boolean {
     const s = this.byId.get(slotId);
     return this.domain(slotId).length > 0 || (s?.type === "Slot" && s.appliesToRules === true);
@@ -732,7 +753,10 @@ export class Ontology {
     return out;
   }
 
-  /** The fixed (class-level) values for a slot inherited from any of `classes`, with the class that set them. */
+  /**
+   * The fixed (class-level) values for a slot inherited from any of `classes`, with the class that set them.
+   * @internal
+   */
   inheritedFixed(slotId: string, classes: Iterable<string>, exclude?: string): { cls: string; values: unknown[] } | null {
     for (const c of classes) {
       if (c === exclude) continue;
