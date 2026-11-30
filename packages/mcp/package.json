@@ -1,6 +1,6 @@
 {
   "name": "@ontology-kit/mcp",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "license": "MIT",
   "description": "An MCP server that serves an okb ontology to an agent as a queryable knowledge graph, with the rules and the source quotes behind them.",
   "homepage": "https://ontology-kit.dev",
