@@ -160,3 +160,17 @@ test("the CLI's --skills sets, the startup lines, and a bad skill that only stop
   assert.match(unknown.stderr, /--skills must be one of none, bundled, all, not "everything"/);
   assert.equal(run("--no-skills").status, 2); // gone: parseArgs rejects the unknown flag
 });
+
+test("a file name with a space or a non-ASCII letter is advertised with an encoded URI that resources/read accepts", async () => {
+  const dir = kbWith({ "my-skill/SKILL.md": skillMd("my-skill"), "my-skill/my notes.md": "spaced", "my-skill/références/café.md": "accent", "my-skill/100%.md": "percent" });
+  const { client, list } = await connect({ skills: { kb: dir } });
+  const mine = (await list()).skills.find((s) => s.frontmatter.name === "my-skill")!;
+  assert.deepEqual(
+    mine.resources.map((r) => r.uri),
+    ["skill://my-skill/100%25.md", "skill://my-skill/SKILL.md", "skill://my-skill/my%20notes.md", "skill://my-skill/r%C3%A9f%C3%A9rences/caf%C3%A9.md"],
+  );
+  const text = async (uri: string) => ((await client.readResource({ uri })).contents[0] as { text: string }).text;
+  assert.equal(await text("skill://my-skill/my%20notes.md"), "spaced");
+  for (const r of mine.resources) assert.ok((await text(r.uri)).length > 0, r.uri);
+  await client.close();
+});

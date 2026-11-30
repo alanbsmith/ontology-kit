@@ -188,3 +188,13 @@ test("usage errors: an unknown flag for the form, extra arguments", async () => 
   assert.equal((await skills([LUMEN, "--copy"])).code, 2);
   assert.equal((await skills(["--help"])).code, 0);
 });
+
+test("a SKILL.md that is a folder is listed as an invalid skill, not a crash", async () => {
+  const kb = tempDir("okb-mcp-skills-cli-");
+  cpSync(LUMEN, kb, { recursive: true });
+  mkdirSync(path.join(kb, "skills", "odd", "SKILL.md"), { recursive: true });
+  writeFileSync(path.join(kb, "skills", "odd", "SKILL.md", "x.md"), "x");
+  const r = await skills([kb]);
+  assert.equal(r.code, 1);
+  assert.match(r.out, /^odd \(from the KB\): invalid\. .*SKILL\.md.*isn't a file/m);
+});

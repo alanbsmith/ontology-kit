@@ -1,7 +1,7 @@
 // Serves skills through the MCP skills extension (SEP-2640, `io.modelcontextprotocol/skills`): the bundled `query-kb`
 // skill and any skill folders in the KB's own `skills/` folder. Used by server.ts.
 import { createHash } from "node:crypto";
-import { existsSync, lstatSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { McpServer, ResourceTemplate } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -80,6 +80,7 @@ export function loadSkill(dir: string): Skill {
   const folder = path.basename(dir);
   const skillMd = path.join(dir, "SKILL.md");
   if (!existsSync(skillMd)) throw new OkbMcpError(`Skill folder ${dir} has no SKILL.md.`);
+  if (!statSync(skillMd).isFile()) throw new OkbMcpError(`${skillMd} isn't a file. A skill folder needs a SKILL.md file.`);
   const rels = walk(dir);
   if (rels.length > SKILL_LIMITS.files) throw new OkbMcpError(`Skill ${folder} has ${rels.length} files; the limit is ${SKILL_LIMITS.files}.`);
   const files = rels.map((rel) => {
@@ -109,7 +110,7 @@ export function loadSkill(dir: string): Skill {
     uri: `skill://${name}/SKILL.md`,
     frontmatter,
     files: files.map(({ rel, bytes }) => ({
-      uri: `skill://${name}/${rel}`,
+      uri: `skill://${name}/${rel.split("/").map(encodeURIComponent).join("/")}`,
       bytes,
       digest: `sha256:${createHash("sha256").update(bytes).digest("hex")}`,
       size: bytes.length,
