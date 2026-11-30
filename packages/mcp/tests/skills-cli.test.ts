@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, readdirSync, lstatSync, mkdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -197,4 +197,14 @@ test("a SKILL.md that is a folder is listed as an invalid skill, not a crash", a
   const r = await skills([kb]);
   assert.equal(r.code, 1);
   assert.match(r.out, /^odd \(from the KB\): invalid\. .*SKILL\.md.*isn't a file/m);
+});
+
+test("replacing an install leaves no staged or moved-aside entries, and the old one is gone", async () => {
+  const dir = tempDir("okb-mcp-skills-dir-");
+  await skills(["install", "--copy", "--dir", dir]);
+  const md = path.join(dir, "query-kb", "SKILL.md");
+  writeFileSync(md, readFileSync(md, "utf8").replace(/\*\*Version [^*]+\.\*\*/, "**Version 0.0.1.**"));
+  assert.equal((await skills(["install", "--dir", dir, "--force"])).code, 0);
+  assert.deepEqual(readdirSync(dir), ["query-kb"]);
+  assert.ok(lstatSync(path.join(dir, "query-kb")).isSymbolicLink());
 });

@@ -228,8 +228,22 @@ export function installSkills(dirOption: string, opts: { copy?: boolean; force?:
     rmSync(tmp, { recursive: true, force: true });
     if (want === "copy") cpSync(source, tmp, { recursive: true });
     else symlinkSync(source, tmp, "junction");
-    if (r.state !== "missing") rmSync(r.path, { recursive: true, force: true }); // on a link this removes the link, not its target
-    renameSync(tmp, r.path);
+    if (r.state === "missing") renameSync(tmp, r.path);
+    else {
+      // Move the old one aside, activate the new one, then delete the old: an interruption leaves one of them in place, never neither.
+      // Renaming a link moves the link, not its target.
+      const old = path.join(dir, `.${r.name}.okb-mcp-old-${process.pid}`);
+      rmSync(old, { recursive: true, force: true });
+      renameSync(r.path, old);
+      try {
+        renameSync(tmp, r.path);
+      } catch (err) {
+        renameSync(old, r.path);
+        rmSync(tmp, { recursive: true, force: true });
+        throw err;
+      }
+      rmSync(old, { recursive: true, force: true }); // on a link this removes the link, not its target
+    }
     lines.push(`${r.name}: ${verb}${r.state === "missing" ? "" : ` (replaced ${r.detail})`}`);
   }
   return lines;
