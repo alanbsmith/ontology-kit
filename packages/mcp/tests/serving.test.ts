@@ -137,3 +137,10 @@ test("a KB built by the real okb CLI: its unverified rule, quote and link are he
   okb(dir, "verify", ruleId, "--status", "SUPPORTED");
   assert.deepEqual(loadForServing(dir).held, { rules: 0, links: 0 });
 });
+
+test("root is the folder that holds okb.json, even when the path names a subfolder", () => {
+  const sub = path.join(LUMEN, "docs");
+  for (const options of [{}, { includeUnverified: true }]) assert.equal(loadForServing(sub, options).root, path.resolve(LUMEN));
+  const { dir } = okbBuiltWithUnverifiedRule();
+  assert.equal(loadForServing(path.join(dir, "docs")).root, path.resolve(dir), "also when rules are held back and the view is rebuilt");
+});

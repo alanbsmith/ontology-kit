@@ -1,6 +1,6 @@
 // Loading a KB to serve it: the reader's `Ontology`, with everything that isn't verified held back.
 import path from "node:path";
-import { Ontology, edgeProps, OkbError, type GraphEdge, type OkbNode } from "@ontology-kit/reader";
+import { Ontology, edgeProps, findRoot, OkbError, type GraphEdge, type OkbNode } from "@ontology-kit/reader";
 import { OkbMcpError } from "./errors.ts";
 
 /** What was left out of the served ontology because it isn't verified. */
@@ -63,7 +63,7 @@ export function holdBack(
 /**
  * Loads an ontology folder for serving. Unless `includeUnverified` is set, the returned ontology is a
  * view of the folder without the rules that aren't verified (see `holdBack`), so the tools never need to
- * filter and nothing can leak. `held` says how much was left out. `root` is the resolved folder, which
+ * filter and nothing can leak. `held` says how much was left out. `root` is the folder that holds `okb.json` (the reader looks in the parents of the path given), which
  * `createServer` needs to read the documents that sources point to. Any okb format version the reader
  * loads works, including folders still on `nodes.json` and `edges.json`.
  */
@@ -75,7 +75,8 @@ export function loadForServing(folder: string, { includeUnverified = false }: Se
     if (err instanceof OkbError) throw new OkbMcpError(err.message);
     throw err;
   }
-  const root = path.resolve(folder);
+  // `Ontology.load` walks up to the folder that holds okb.json, so the documents and skills are read from there too.
+  const root = findRoot(folder) ?? path.resolve(folder);
   if (includeUnverified) return { ontology: full, held: { rules: 0, links: 0 }, root };
   const { nodes, edges, held } = holdBack(full.nodes, full.edges);
   if (held.rules === 0) return { ontology: full, held, root };
