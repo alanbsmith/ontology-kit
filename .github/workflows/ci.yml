@@ -1,5 +1,5 @@
 # Checks that every change must pass. The jobs' names are the status checks to require on `main`:
-#   Typecheck, Build and test, Generated files, Docs, Site, Node 24 runtime
+#   Typecheck, Build and test, Generated files, Docs, Site, Node 24 runtime, Workflow lint
 # `workflow_call` lets the release workflow reuse the whole set before it publishes.
 name: CI
 
@@ -22,6 +22,12 @@ env:
   # Vale has no setup action; the Docs job downloads this release and checks it against this hash.
   VALE_VERSION: 3.22.0
   VALE_SHA256: 52f5cd0314a1b7384cac6aa102a68193977312f6ba9c9f3ae001b5deec8e3a10
+  # The Workflow lint job downloads these releases the same way. Dependabot doesn't update these pins:
+  # bump a version and its hash (the release's asset digest) together.
+  ACTIONLINT_VERSION: 1.7.12
+  ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+  ZIZMOR_VERSION: 1.32.0
+  ZIZMOR_SHA256: bb110cc765eca9cd7efb2e284a956be5974c60027b0970f16397d86208a9957b
 
 jobs:
   typecheck:
@@ -94,6 +100,38 @@ jobs:
       # Prettier, markdownlint and Vale. scripts/vale.sh runs `vale sync` for the style packages.
       # Vale fails the step on errors only; its warnings and suggestions print and pass.
       - run: pnpm lint:docs
+
+  # Lints the workflows themselves: actionlint for mistakes (including shell in `run:` through shellcheck) and
+  # zizmor for security problems. zizmor fails the job on medium and above only; the low and informational findings
+  # today are style (`./` versus `$/` for local actions) and the packed-install step, so they are filtered out.
+  workflow-lint:
+    name: Workflow lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install actionlint
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/actionlint.tar.gz" "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "${ACTIONLINT_SHA256}  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum --check
+          mkdir "$RUNNER_TEMP/actionlint"
+          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP/actionlint"
+          echo "$RUNNER_TEMP/actionlint" >> "$GITHUB_PATH"
+      - name: Install zizmor
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/zizmor.tar.gz" "https://github.com/zizmorcore/zizmor/releases/download/v${ZIZMOR_VERSION}/zizmor-x86_64-unknown-linux-gnu.tar.gz"
+          echo "${ZIZMOR_SHA256}  $RUNNER_TEMP/zizmor.tar.gz" | sha256sum --check
+          mkdir "$RUNNER_TEMP/zizmor"
+          tar -xzf "$RUNNER_TEMP/zizmor.tar.gz" -C "$RUNNER_TEMP/zizmor"
+          echo "$RUNNER_TEMP/zizmor" >> "$GITHUB_PATH"
+      - name: actionlint
+        run: actionlint
+      - name: zizmor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: zizmor --min-severity medium --gh-token "$GH_TOKEN" .
 
   site:
     name: Site

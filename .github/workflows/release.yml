@@ -95,7 +95,7 @@ jobs:
             echo "alpha=false"
           } >> "$GITHUB_OUTPUT"
 
-  # The whole CI workflow: typecheck, build and test, generated files, docs, site, Node 24 runtime.
+  # The whole CI workflow: typecheck, build and test, generated files, docs, site, Node 24 runtime, workflow lint.
   ci:
     name: CI
     needs: verify
