@@ -23,7 +23,9 @@ const USAGE = `Usage: okb-mcp skills [<ontology-folder>] [--json]
       skill is a link to the folder in this package, so updating the package updates the skill.
       --dir <folder>   the skills folder (default $OKB_SKILLS_DIR, else ~/.claude/skills)
       --copy           copy the folders instead of linking to them
-      --force          replace a folder that isn't this package's skill, or a copy you edited
+      --force          replace what's there when it isn't a link to this package: a folder that isn't this
+                       skill, a copy (older or edited, since a copy can't be told from one you changed), or a
+                       link to somewhere else, such as your own checkout
 
   okb-mcp skills status
       Says for each bundled skill whether it's installed and whether its version matches this package.
@@ -128,7 +130,7 @@ function sameTree(a: string, b: string): boolean {
 
 /**
  * - `current`: installed, at this package's version and files.
- * - `stale`: a link elsewhere, a broken link, or a copy at another version.
+ * - `stale`: a link elsewhere, a broken link, or a copy at another version. Only a broken link is replaced without `--force`.
  * - `modified`: a copy at this version whose files differ.
  * - `foreign`: something that isn't this skill. Install leaves it alone unless told to `--force`.
  * - `missing`: not installed.
@@ -167,6 +169,12 @@ function inspect(name: string, dir: string): Report {
   return { name, path: target, state: "current", how: "copy", version: found, detail: `a copy of this package's skill, version ${want}` };
 }
 
+/** Whether install must not replace this without `--force`: anything that isn't missing, current, or a dangling link. */
+function needsForce(r: Report): boolean {
+  if (r.state === "foreign" || r.state === "modified") return true;
+  return r.state === "stale" && !r.detail.includes("no longer exists");
+}
+
 /** `realpathSync` that also works for a folder that doesn't exist yet: the real path of its nearest existing ancestor, plus the rest. */
 function realpathLoose(p: string): string {
   const rest: string[] = [];
@@ -201,7 +209,7 @@ export function installSkills(dirOption: string, opts: { copy?: boolean; force?:
   const want = opts.copy ? "copy" : "link";
   refuseOwnFolder(dir);
   const before = bundledNames().map((n) => inspect(n, dir));
-  const refused = before.filter((r) => (r.state === "foreign" || r.state === "modified") && !opts.force);
+  const refused = before.filter((r) => needsForce(r) && !opts.force);
   if (refused.length) {
     const why = refused.map((r) => `  ${r.path}: ${r.detail}`).join("\n");
     const them = refused.length === 1 ? "it" : "them";
@@ -283,7 +291,7 @@ export async function main(argv: string[]): Promise<number> {
       console.log(`Skills in ${path.resolve(dir)}`);
       const label: Record<State, string> = { current: "up to date", stale: "out of date", modified: "modified", foreign: "not this skill", missing: "not installed" };
       for (const r of reports) console.log(`  ${r.name}: ${label[r.state]}${r.state === "missing" ? "" : `, ${r.detail}`}`);
-      if (reports.some((r) => r.state !== "current")) console.log("Run okb-mcp skills install to fix this.");
+      if (reports.some((r) => r.state !== "current")) console.log("Run okb-mcp skills install to fix this. It needs --force to replace a copy or a link to somewhere else.");
     }
     return reports.every((r) => r.state === "current") ? 0 : 1;
   } catch (err) {

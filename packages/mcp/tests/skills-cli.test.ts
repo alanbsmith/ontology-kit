@@ -108,15 +108,40 @@ test("install refuses a foreign or edited folder without --force, changing nothi
   assert.match((await skills(["install", "--dir", dir, "--force"])).out, /query-kb: linked/);
   assert.ok(lstatSync(path.join(dir, "query-kb")).isSymbolicLink());
 
-  // An edited copy at the right version is refused too; an older copy is replaced without --force.
+  // An edited copy at the right version is refused too.
   const copies = tempDir("okb-mcp-skills-dir-");
   await skills(["install", "--copy", "--dir", copies]);
   const md = path.join(copies, "query-kb", "SKILL.md");
   writeFileSync(md, `${readFileSync(md, "utf8")}\nedited\n`);
   assert.equal((await skills(["install", "--copy", "--dir", copies])).code, 2);
+});
+
+test("an older copy is replaced only with --force, so a copy the user added files to survives", async () => {
+  const copies = tempDir("okb-mcp-skills-dir-");
+  await skills(["install", "--copy", "--dir", copies]);
+  const md = path.join(copies, "query-kb", "SKILL.md");
   writeFileSync(md, readFileSync(md, "utf8").replace(/\*\*Version [^*]+\.\*\*/, "**Version 0.0.1.**"));
+  writeFileSync(path.join(copies, "query-kb", "notes.md"), "mine");
   assert.match((await skills(["status", "--dir", copies])).out, /out of date/);
-  assert.match((await skills(["install", "--copy", "--dir", copies])).out, /copied \(replaced a copy at version 0\.0\.1/);
+  const refused = await skills(["install", "--copy", "--dir", copies]);
+  assert.equal(refused.code, 2);
+  assert.match(refused.err, /Nothing was changed/);
+  assert.equal(readFileSync(path.join(copies, "query-kb", "notes.md"), "utf8"), "mine");
+  assert.match((await skills(["install", "--copy", "--dir", copies, "--force"])).out, /copied \(replaced a copy at version 0\.0\.1/);
+  assert.ok(!existsSync(path.join(copies, "query-kb", "notes.md")));
+});
+
+test("a link to somewhere other than this package is replaced only with --force", async () => {
+  const dir = tempDir("okb-mcp-skills-dir-");
+  const mine = tempDir("okb-mcp-own-checkout-");
+  writeFileSync(path.join(mine, "SKILL.md"), "mine");
+  symlinkSync(mine, path.join(dir, "query-kb"), "junction");
+  const refused = await skills(["install", "--dir", dir]);
+  assert.equal(refused.code, 2);
+  assert.equal(readlinkSync(path.join(dir, "query-kb")), mine);
+  assert.match((await skills(["install", "--dir", dir, "--force"])).out, /query-kb: linked/);
+  assert.equal(realpathSync(path.join(dir, "query-kb")), realpathSync(path.join(BUNDLED, "query-kb")));
+  assert.ok(existsSync(path.join(mine, "SKILL.md")), "the user's folder is untouched");
 });
 
 test("install refuses the package's own skills folder, or a folder holding it, and leaves it untouched", async () => {

@@ -102,7 +102,7 @@ okb-mcp skills install --dir ~/.cursor/skills
 okb-mcp skills status                   # installed, and does the version match?
 ```
 
-The folder is `--dir`, else `$OKB_SKILLS_DIR`, else `~/.claude/skills`, as for `okb skills install`. A link keeps the skill current when you update the package; `--copy` needs a second run after an update. Installing again does nothing when the skill is already in place, and replaces a link to another install or a copy at another version. It refuses a folder that isn't this package's skill, or a copy you edited, and changes nothing, unless you add `--force`. `status` compares the `**Version X.Y.Z.**` line and exits with code 1 when a skill is missing or out of date. `okb skills install` doesn't install `query-kb`, because okb doesn't depend on this package.
+The folder is `--dir`, else `$OKB_SKILLS_DIR`, else `~/.claude/skills`, as for `okb skills install`. A link keeps the skill current when you update the package; `--copy` needs a second run after an update. Installing again does nothing when the skill is already in place, and replaces a link that points nowhere any more. It refuses anything else that isn't a link to this package: a folder that isn't this skill, a copy (older or edited, since an old copy can't be told from one you changed), or a link to somewhere else such as your own checkout. It changes nothing then, unless you add `--force`. It also refuses a `--dir` that is this package's own `skills` folder or holds it. `status` compares the `**Version X.Y.Z.**` line and exits with code 1 when a skill is missing or out of date. `okb skills install` doesn't install `query-kb`, because okb doesn't depend on this package.
 
 ## Check competency questions through the tools
 
