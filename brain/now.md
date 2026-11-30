@@ -1,6 +1,6 @@
 ---
 summary: Where Ontology Kit stands and why the current focus is the focus.
-updated: 2026-11-25
+updated: 2026-11-29
 ---
 
 # Now
@@ -9,13 +9,13 @@ updated: 2026-11-25
 
 ## Focus
 
-The road to 1.0 is planned, and 0.3.0 is next. The plan is in [milestones/road-to-1-0.md](milestones/road-to-1-0.md): six user goals (decisions 0021 to 0031 in [decisions/](decisions/)), then 0.3.0 Serving a KB, 0.4.0 Team guardrails with cross-KB references, 0.5.0 Component docs extraction with the tokens and icons KBs, 0.6.0 Subject-matter experts, a soak of 0.7.0 and 0.8.0, and 1.0.0. The owner approved it, and GitHub matches it: each milestone's title carries its version, each has an epic (label `epic`), and Discussion #105 now holds only the vision, with the plan here (decision 0031).
+The road to 1.0 is planned. 0.3.0 Serving a KB is merged into `main` and waits to be cut, and 0.4.0 Team guardrails is next. The plan is in [milestones/road-to-1-0.md](milestones/road-to-1-0.md): six user goals (decisions 0021 to 0031 in [decisions/](decisions/)), then 0.3.0 Serving a KB, 0.4.0 Team guardrails with cross-KB references, 0.5.0 Component docs extraction with the tokens and icons KBs, 0.6.0 Subject-matter experts, a soak of 0.7.0 and 0.8.0, and 1.0.0. The owner approved it, and GitHub matches it: each milestone's title carries its version, each has an epic (label `epic`), and Discussion #105 now holds only the vision, with the plan here (decision 0031).
 
 Before it, the [Maintaining a KB](milestones/maintaining-a-kb.md) work shipped in 0.2.0. The Create a Project Brain milestone is done and merged.
 
 ## Next
 
-Start 0.3.0 with the CLI command-table refactor (#8), the prerelease infrastructure (#129), spike #143 and benchmark #29. Open questions that gate 0.3.0 are in [open-questions.md](open-questions.md).
+Cut 0.3.0: check the alpha built from `prerelease/alpha`, then follow "Releases" in CONTRIBUTING.md, which also covers deprecating the bootstrap version of `@ontology-kit/mcp`. Then plan 0.4.0 Team guardrails. #179 (50k-node scaling) is open and isn't blocking. Open questions are in [open-questions.md](open-questions.md).
 
 ## Why this order
 
