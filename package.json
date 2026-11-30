@@ -20,7 +20,7 @@
     "site": "pnpm run docs && pnpm example && pnpm --filter ontology-kit-docs run build",
     "site:dev": "pnpm run docs && pnpm example && pnpm --filter ontology-kit-docs run dev",
     "tsc": "pnpm -r run typecheck",
-    "test": "pnpm -r run test",
+    "test": "pnpm -r --workspace-concurrency=1 run test",
     "format:docs": "prettier --write \"**/*.md\"",
     "lint:docs": "prettier --check \"**/*.md\" && markdownlint-cli2 && scripts/vale.sh"
   },
