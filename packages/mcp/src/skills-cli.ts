@@ -2,6 +2,7 @@
 // Reads skills with `skills.ts`, so the numbers are the ones the server serves. It doesn't use okb, which installs its own skills.
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, symlinkSync } from "node:fs";
 import { homedir } from "node:os";
+import { createInterface } from "node:readline";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { OkbMcpError } from "./errors.ts";
@@ -23,9 +24,11 @@ const USAGE = `Usage: okb-mcp skills [<ontology-folder>] [--json]
       skill is a link to the folder in this package, so updating the package updates the skill.
       --dir <folder>   the skills folder (default $OKB_SKILLS_DIR, else ~/.claude/skills)
       --copy           copy the folders instead of linking to them
-      --force          replace what's there when it isn't a link to this package: a folder that isn't this
-                       skill, a copy (older or edited, since a copy can't be told from one you changed), or a
-                       link to somewhere else, such as your own checkout
+      --force          replace without asking (for scripts and CI)
+      If something other than a link to this package is there (an older or edited copy, a folder that isn't
+      this skill, a link to somewhere else), it shows what it found and which files differ, and asks
+      "Replace it? (y/N)". Only y or yes continues; the old folder is moved to <skills folder>.backup/
+      (a link needs no backup). Without a terminal it refuses unless you pass --force.
 
   okb-mcp skills status
       Says for each bundled skill whether it's installed and whether its version matches this package.
@@ -150,9 +153,9 @@ interface Report {
   detail: string;
 }
 
-function inspect(name: string, dir: string): Report {
+function inspect(name: string, dir: string, from: string): Report {
   const target = path.join(dir, name);
-  const source = path.join(BUNDLED_SKILLS_DIR, name);
+  const source = path.join(from, name);
   const want = versionOf(source);
   let st;
   try {
@@ -173,8 +176,8 @@ function inspect(name: string, dir: string): Report {
   return { name, path: target, state: "current", how: "copy", version: found, detail: `a copy of this package's skill, version ${want}` };
 }
 
-/** Whether install must not replace this without `--force`: anything that isn't missing, current, or a dangling link. */
-function needsForce(r: Report): boolean {
+/** Whether install must ask before replacing this: anything that isn't missing, current, or a dangling link. */
+function needsAsk(r: Report): boolean {
   if (r.state === "foreign" || r.state === "modified") return true;
   return r.state === "stale" && !r.dangling;
 }
@@ -200,30 +203,126 @@ function refuseOwnFolder(dir: string): void {
   }
 }
 
-function bundledNames(): string[] {
-  return readdirSync(BUNDLED_SKILLS_DIR, { withFileTypes: true }).filter((e) => e.isDirectory() && existsSync(path.join(BUNDLED_SKILLS_DIR, e.name, "SKILL.md"))).map((e) => e.name).sort();
+function bundledNames(from: string): string[] {
+  return readdirSync(from, { withFileTypes: true }).filter((e) => e.isDirectory() && existsSync(path.join(from, e.name, "SKILL.md"))).map((e) => e.name).sort();
 }
 
 export function skillsStatus(dir: string): Report[] {
-  return bundledNames().map((n) => inspect(n, path.resolve(dir)));
+  return bundledNames(BUNDLED_SKILLS_DIR).map((n) => inspect(n, path.resolve(dir), BUNDLED_SKILLS_DIR));
 }
 
-/** Installs the bundled skills. Checks everything first, so a refusal changes nothing. Returns one line per skill. */
-export function installSkills(dirOption: string, opts: { copy?: boolean; force?: boolean } = {}): string[] {
+/** Gives the answer to a question, or `undefined` when the input ended. Tests pass their own. */
+export type Ask = (question: string) => Promise<string | undefined>;
+
+/** Asks on the terminal, with `node:readline`. */
+export const terminalAsk: Ask = (question) =>
+  new Promise((resolve) => {
+    const rl = createInterface({ input: process.stdin, output: process.stdout });
+    let answered = false;
+    rl.on("close", () => {
+      if (!answered) resolve(undefined);
+    });
+    rl.question(question, (answer) => {
+      answered = true;
+      rl.close();
+      resolve(answer);
+    });
+  });
+
+export interface InstallOptions {
+  copy?: boolean;
+  force?: boolean;
+  /** Where answers come from. The default reads the terminal. */
+  ask?: Ask;
+  /** Whether there is a person to ask. The default is that both stdin and stdout are terminals. */
+  interactive?: boolean;
+  /** The clock for the backup folder's name. */
+  now?: () => Date;
+  /** The folder holding the skills to install. The default is this package's own; tests use another. */
+  source?: string;
+}
+
+/** Files that differ, only in the installed folder, only in the packaged one. */
+function compare(found: string, source: string): { differ: string[]; onlyOld: string[]; onlyNew: string[] } {
+  const old = tree(found);
+  const now = tree(source);
+  return {
+    differ: old.filter((f) => now.includes(f) && !readFileSync(path.join(found, f)).equals(readFileSync(path.join(source, f)))),
+    onlyOld: old.filter((f) => !now.includes(f)),
+    onlyNew: now.filter((f) => !old.includes(f)),
+  };
+}
+
+/** Where a replaced folder is kept: a sibling of the skills folder, since a host loads every folder in it that has a SKILL.md. */
+const backupRoot = (dir: string) => `${dir}.backup`;
+const stamp = (d: Date) => d.toISOString().replace(/\.\d+Z$/, "Z").replace(/[-:]/g, "");
+
+/** Moves `from` to `to`, copying when they are on different filesystems. */
+function moveTo(from: string, to: string): void {
+  mkdirSync(path.dirname(to), { recursive: true });
+  try {
+    renameSync(from, to);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "EXDEV") throw err;
+    cpSync(from, to, { recursive: true, verbatimSymlinks: true });
+    rmSync(from, { recursive: true, force: true });
+  }
+}
+
+/** What the person sees before the question: what is there, how it differs, what would change and what is kept. */
+function explain(r: Report, source: string, want: "copy" | "link", backup: string | undefined): string {
+  const lines = [`${r.name}: ${r.path} is ${r.detail}.`];
+  let looked: string | undefined;
+  try {
+    looked = lstatSync(r.path).isSymbolicLink() ? realpathSync(r.path) : r.path;
+    if (!lstatSync(looked).isDirectory()) looked = undefined;
+  } catch {
+    looked = undefined;
+  }
+  if (looked) {
+    const d = compare(looked, source);
+    if (d.differ.length) lines.push(`  Files that differ from the packaged skill: ${d.differ.join(", ")}`);
+    if (d.onlyOld.length) lines.push(`  Files only in the installed folder (the packaged skill doesn't have them): ${d.onlyOld.join(", ")}`);
+    if (d.onlyNew.length) lines.push(`  Files only in the packaged skill (missing from the installed one): ${d.onlyNew.join(", ")}`);
+    if (!d.differ.length && !d.onlyOld.length && !d.onlyNew.length) lines.push("  Its files are the same as the packaged skill's.");
+  }
+  lines.push(`  It would be replaced with ${want === "copy" ? "a copy of" : "a link to"} ${source}.`);
+  lines.push(backup ? `  The old one is moved, not deleted, and kept in ${backup}.` : "  A link needs no backup: only the link is replaced, and what it points to isn't touched.");
+  return lines.join("\n");
+}
+
+/**
+ * Installs the bundled skills. Checks everything first, so a refusal or a "no" changes nothing. Something that would be replaced and might
+ * lose something (an older or edited copy, a folder that isn't this skill, a link to somewhere else) is shown and the person is asked,
+ * once per skill. Without a terminal it is refused unless `force`. A replaced folder is kept in `<dir>.backup/`. Returns one line per skill.
+ */
+export async function installSkills(dirOption: string, opts: InstallOptions = {}): Promise<string[]> {
   const dir = path.resolve(dirOption);
   const want = opts.copy ? "copy" : "link";
+  const from = opts.source ?? BUNDLED_SKILLS_DIR;
+  const interactive = opts.interactive ?? (Boolean(process.stdin.isTTY) && Boolean(process.stdout.isTTY));
+  const ask = opts.ask ?? terminalAsk;
+  const at = stamp((opts.now ?? (() => new Date()))());
   refuseOwnFolder(dir);
-  const before = bundledNames().map((n) => inspect(n, dir));
-  const refused = before.filter((r) => needsForce(r) && !opts.force);
-  if (refused.length) {
-    const why = refused.map((r) => `  ${r.path}: ${r.detail}`).join("\n");
-    const them = refused.length === 1 ? "it" : "them";
-    throw new OkbMcpError(`Not installing: ${refused.length === 1 ? "this isn't" : "these aren't"} this package's to replace.\n${why}\nNothing was changed. Move ${them} away, or run okb-mcp skills install --force to delete ${them} and put the ${want === "copy" ? "copies" : "links"} in place.`);
+  const before = bundledNames(from).map((n) => inspect(n, dir, from));
+  const toAsk = before.filter(needsAsk);
+  const backups = new Map<string, string>();
+  for (const r of toAsk) if (!lstatSync(r.path).isSymbolicLink()) backups.set(r.name, path.join(backupRoot(dir), `${r.name}-${at}`));
+  if (toAsk.length && !opts.force) {
+    if (!interactive) {
+      const why = toAsk.map((r) => `  ${r.path}: ${r.detail}`).join("\n");
+      const them = toAsk.length === 1 ? "it" : "them";
+      throw new OkbMcpError(`Not installing: ${toAsk.length === 1 ? "this isn't" : "these aren't"} this package's to replace.\n${why}\nNothing was changed. Move ${them} away, run okb-mcp skills install in a terminal to be asked, or pass --force to replace ${them} and put the ${want === "copy" ? "copies" : "links"} in place. A replaced folder is kept in ${backupRoot(dir)}.`);
+    }
+    for (const r of toAsk) {
+      const answer = await ask(`${explain(r, path.join(from, r.name), want, backups.get(r.name))}\nReplace it? (y/N) `);
+      if (!/^\s*(y|yes)\s*$/i.test(answer ?? "")) throw new OkbMcpError(`Not installing: the answer for ${r.name} wasn't y. Nothing was changed.`);
+    }
   }
   mkdirSync(dir, { recursive: true });
   const lines: string[] = [];
   for (const r of before) {
-    const source = path.join(BUNDLED_SKILLS_DIR, r.name);
+    const source = path.join(from, r.name);
     const verb = want === "copy" ? "copied" : "linked";
     if (r.state === "current" && r.how === want) {
       lines.push(`${r.name}: already ${verb}, version ${r.version}`);
@@ -233,9 +332,10 @@ export function installSkills(dirOption: string, opts: { copy?: boolean; force?:
     rmSync(tmp, { recursive: true, force: true });
     if (want === "copy") cpSync(source, tmp, { recursive: true });
     else symlinkSync(source, tmp, "junction");
+    let kept = "";
     if (r.state === "missing") renameSync(tmp, r.path);
     else {
-      // Move the old one aside, activate the new one, then delete the old: an interruption leaves one of them in place, never neither.
+      // Move the old one aside, activate the new one, then dispose of the old: an interruption leaves one of them in place, never neither.
       // Renaming a link moves the link, not its target.
       const old = path.join(dir, `.${r.name}.okb-mcp-old-${process.pid}`);
       rmSync(old, { recursive: true, force: true });
@@ -247,9 +347,13 @@ export function installSkills(dirOption: string, opts: { copy?: boolean; force?:
         rmSync(tmp, { recursive: true, force: true });
         throw err;
       }
-      rmSync(old, { recursive: true, force: true }); // on a link this removes the link, not its target
+      const backup = backups.get(r.name);
+      if (backup) {
+        moveTo(old, backup);
+        kept = `; the old one is kept in ${backup}`;
+      } else rmSync(old, { recursive: true, force: true }); // on a link this removes the link, not its target
     }
-    lines.push(`${r.name}: ${verb}${r.state === "missing" ? "" : ` (replaced ${r.detail})`}`);
+    lines.push(`${r.name}: ${verb}${r.state === "missing" ? "" : ` (replaced ${r.detail}${kept})`}`);
   }
   return lines;
 }
@@ -257,7 +361,7 @@ export function installSkills(dirOption: string, opts: { copy?: boolean; force?:
 // ---------- entry point
 
 /** Runs a `skills` subcommand and returns the exit code: 0 on success, 1 for an invalid or missing skill, 2 on a usage error or refusal. */
-export async function main(argv: string[]): Promise<number> {
+export async function main(argv: string[], io: Pick<InstallOptions, "ask" | "interactive" | "now"> = {}): Promise<number> {
   const sub = SUBCOMMANDS.includes(argv[0] ?? "") ? argv[0] : undefined;
   const args = sub ? argv.slice(1) : argv;
   let parsed;
@@ -298,7 +402,7 @@ export async function main(argv: string[]): Promise<number> {
     }
     const dir = values.dir ?? defaultSkillsDir();
     if (sub === "install") {
-      const lines = installSkills(dir, { copy: values.copy, force: values.force });
+      const lines = await installSkills(dir, { copy: values.copy, force: values.force, ...io });
       console.log(`Skills in ${path.resolve(dir)}`);
       for (const l of lines) console.log(`  ${l}`);
       console.log("Start a new session so the host loads them. The bundled skills only: a KB's own skills aren't installed.");
@@ -310,7 +414,7 @@ export async function main(argv: string[]): Promise<number> {
       console.log(`Skills in ${path.resolve(dir)}`);
       const label: Record<State, string> = { current: "up to date", stale: "out of date", modified: "modified", foreign: "not this skill", missing: "not installed" };
       for (const r of reports) console.log(`  ${r.name}: ${label[r.state]}${r.state === "missing" ? "" : `, ${r.detail}`}`);
-      if (reports.some((r) => r.state !== "current")) console.log("Run okb-mcp skills install to fix this. It needs --force to replace a copy or a link to somewhere else.");
+      if (reports.some((r) => r.state !== "current")) console.log("Run okb-mcp skills install to fix this. It asks before replacing a copy or a link to somewhere else; scripts pass --force.");
     }
     return reports.every((r) => r.state === "current") ? 0 : 1;
   } catch (err) {

@@ -6,13 +6,13 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { z } from "zod";
 import { createServer } from "../src/server.ts";
-import { listSkills, main } from "../src/skills-cli.ts";
+import { installSkills, listSkills, main, type Ask } from "../src/skills-cli.ts";
 import { LUMEN, lumen, tempDir } from "./helpers.ts";
 
 const BUNDLED = path.join(import.meta.dirname, "..", "skills");
 
 /** Runs `okb-mcp skills ...` in-process and returns what it printed. */
-async function skills(args: string[], env: Record<string, string | undefined> = {}) {
+async function skills(args: string[], env: Record<string, string | undefined> = {}, io: { ask?: Ask; interactive?: boolean; now?: () => Date } = {}) {
   const out: string[] = [];
   const err: string[] = [];
   const log = console.log;
@@ -22,7 +22,7 @@ async function skills(args: string[], env: Record<string, string | undefined> = 
   console.log = (...a) => void out.push(a.join(" "));
   console.error = (...a) => void err.push(a.join(" "));
   try {
-    const code = await main(args);
+    const code = await main(args, { interactive: false, ...io });
     return { code, out: out.join("\n"), err: err.join("\n") };
   } finally {
     console.log = log;
@@ -241,4 +241,185 @@ test("install refuses a folder inside the package's own skills folder", async ()
   }
   assert.equal(readFileSync(path.join(bundled, "SKILL.md"), "utf8"), before);
   assert.ok(!existsSync(path.join(bundled, "query-kb")));
+});
+
+// ---------- asking before replacing
+
+/** An answer source for tests: gives the answers in order (undefined is end of input) and keeps the questions. */
+function answers(...given: (string | undefined)[]): Ask & { asked: string[] } {
+  const ask = (async (q: string) => {
+    ask.asked.push(q);
+    return given.shift();
+  }) as Ask & { asked: string[] };
+  ask.asked = [];
+  return ask;
+}
+
+const NOW = () => new Date(Date.UTC(2026, 10, 30, 15, 30, 0));
+const STAMP = "20261130T153000Z";
+
+/** A skills folder, inside a parent whose `.backup` sibling the test can look at, holding an older copy of query-kb with a file of the user's. */
+async function oldCopy() {
+  const root = tempDir("okb-mcp-ask-");
+  const dir = path.join(root, "skills");
+  await skills(["install", "--copy", "--dir", dir]);
+  const md = path.join(dir, "query-kb", "SKILL.md");
+  writeFileSync(md, readFileSync(md, "utf8").replace(/\*\*Version [^*]+\.\*\*/, "**Version 0.0.1.**"));
+  writeFileSync(path.join(dir, "query-kb", "notes.md"), "mine");
+  return { root, dir, backup: path.join(root, "skills.backup", `query-kb-${STAMP}`) };
+}
+
+test("on a terminal, an older copy is shown with what differs, and 'y' replaces it and keeps it in the backup folder", async () => {
+  const { dir, backup } = await oldCopy();
+  const ask = answers("Y");
+  const r = await skills(["install", "--copy", "--dir", dir], {}, { ask, interactive: true, now: NOW });
+  assert.equal(r.code, 0);
+  assert.equal(ask.asked.length, 1);
+  assert.match(ask.asked[0], /query-kb: .*a copy at version 0\.0\.1/);
+  assert.match(ask.asked[0], /Files that differ from the packaged skill: SKILL\.md/);
+  assert.match(ask.asked[0], /Files only in the installed folder \(the packaged skill doesn't have them\): notes\.md/);
+  assert.match(ask.asked[0], new RegExp(`kept in ${backup.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
+  assert.match(ask.asked[0], /Replace it\? \(y\/N\) $/);
+  assert.match(r.out, /copied \(replaced a copy at version 0\.0\.1/);
+  assert.ok(r.out.includes(backup));
+  assert.equal(readFileSync(path.join(backup, "notes.md"), "utf8"), "mine");
+  assert.match(readFileSync(path.join(backup, "SKILL.md"), "utf8"), /Version 0\.0\.1\./);
+  assert.ok(!existsSync(path.join(dir, "query-kb", "notes.md")));
+  assert.deepEqual(readdirSync(dir), ["query-kb"], "nothing is left beside the skill, and the backup is not inside the skills folder");
+});
+
+test("'yes' in any case also continues", async () => {
+  const { dir } = await oldCopy();
+  assert.equal((await skills(["install", "--dir", dir], {}, { ask: answers(" Yes "), interactive: true, now: NOW })).code, 0);
+  assert.ok(lstatSync(path.join(dir, "query-kb")).isSymbolicLink());
+});
+
+test("'n', an empty answer, anything else and end of input change nothing and exit 2", async () => {
+  for (const answer of ["n", "", "no", "maybe", "yep", undefined]) {
+    const { root, dir } = await oldCopy();
+    const r = await skills(["install", "--dir", dir], {}, { ask: answers(answer), interactive: true, now: NOW });
+    assert.equal(r.code, 2, String(answer));
+    assert.match(r.err, /Nothing was changed/);
+    assert.equal(readFileSync(path.join(dir, "query-kb", "notes.md"), "utf8"), "mine");
+    assert.ok(!lstatSync(path.join(dir, "query-kb")).isSymbolicLink());
+    assert.ok(!existsSync(path.join(root, "skills.backup")));
+    assert.deepEqual(readdirSync(dir), ["query-kb"]);
+  }
+});
+
+test("without a terminal it refuses, saying how to be asked or to force, and --force replaces and keeps a backup", async () => {
+  const { dir, backup } = await oldCopy();
+  const ask = answers("y");
+  const refused = await skills(["install", "--dir", dir], {}, { ask, interactive: false, now: NOW });
+  assert.equal(refused.code, 2);
+  assert.match(refused.err, /Nothing was changed/);
+  assert.match(refused.err, /run okb-mcp skills install in a terminal to be asked, or pass --force/);
+  assert.equal(ask.asked.length, 0, "it never asks without a terminal");
+  assert.equal(readFileSync(path.join(dir, "query-kb", "notes.md"), "utf8"), "mine");
+
+  const forced = await skills(["install", "--dir", dir, "--force"], {}, { ask, interactive: false, now: NOW });
+  assert.equal(forced.code, 0);
+  assert.equal(readFileSync(path.join(backup, "notes.md"), "utf8"), "mine");
+});
+
+test("--force on a terminal doesn't ask", async () => {
+  const { dir, backup } = await oldCopy();
+  const ask = answers();
+  assert.equal((await skills(["install", "--dir", dir, "--force"], {}, { ask, interactive: true, now: NOW })).code, 0);
+  assert.equal(ask.asked.length, 0);
+  assert.ok(existsSync(path.join(backup, "notes.md")));
+});
+
+test("nothing there, a current copy or link, and a dangling link are installed without asking", async () => {
+  const ask = answers();
+  const fresh = tempDir("okb-mcp-ask-");
+  assert.equal((await skills(["install", "--dir", path.join(fresh, "skills")], {}, { ask, interactive: true })).code, 0);
+  assert.equal((await skills(["install", "--copy", "--dir", path.join(fresh, "skills")], {}, { ask, interactive: true })).code, 0, "a link to this package becomes a copy");
+  assert.equal((await skills(["install", "--dir", path.join(fresh, "skills")], {}, { ask, interactive: true })).code, 0, "an identical copy becomes a link");
+  const dangling = tempDir("okb-mcp-ask-");
+  mkdirSync(path.join(dangling, "skills"));
+  symlinkSync(path.join(dangling, "gone"), path.join(dangling, "skills", "query-kb"), "junction");
+  assert.equal((await skills(["install", "--dir", path.join(dangling, "skills")], {}, { ask, interactive: true })).code, 0);
+  assert.equal(ask.asked.length, 0);
+  assert.ok(!existsSync(path.join(fresh, "skills.backup")), "an identical copy loses nothing, so it gets no backup");
+});
+
+test("a link to somewhere else is asked about, and replacing it needs no backup", async () => {
+  const root = tempDir("okb-mcp-ask-");
+  const dir = path.join(root, "skills");
+  mkdirSync(dir);
+  const mine = tempDir("okb-mcp-own-checkout-");
+  writeFileSync(path.join(mine, "SKILL.md"), "mine");
+  symlinkSync(mine, path.join(dir, "query-kb"), "junction");
+  const ask = answers("y");
+  const r = await skills(["install", "--dir", dir], {}, { ask, interactive: true, now: NOW });
+  assert.equal(r.code, 0);
+  assert.match(ask.asked[0], /linked to .*not to this package/);
+  assert.match(ask.asked[0], /a link needs no backup|isn't touched/);
+  assert.match(ask.asked[0], /Files that differ from the packaged skill: SKILL\.md/);
+  assert.ok(!existsSync(path.join(root, "skills.backup")));
+  assert.equal(realpathSync(path.join(dir, "query-kb")), realpathSync(path.join(BUNDLED, "query-kb")));
+  assert.ok(existsSync(path.join(mine, "SKILL.md")), "the user's folder is untouched");
+});
+
+test("a folder that isn't our skill is asked about and moved to the backup folder", async () => {
+  const root = tempDir("okb-mcp-ask-");
+  const dir = path.join(root, "skills");
+  mkdirSync(path.join(dir, "query-kb"), { recursive: true });
+  writeFileSync(path.join(dir, "query-kb", "mine.txt"), "mine");
+  const ask = answers("y");
+  assert.equal((await skills(["install", "--dir", dir], {}, { ask, interactive: true, now: NOW })).code, 0);
+  assert.match(ask.asked[0], /Files only in the installed folder \(the packaged skill doesn't have them\): mine\.txt/);
+  assert.match(ask.asked[0], /Files only in the packaged skill \(missing from the installed one\): SKILL\.md/);
+  assert.equal(readFileSync(path.join(root, "skills.backup", `query-kb-${STAMP}`, "mine.txt"), "utf8"), "mine");
+});
+
+test("`status` is unchanged by the prompt: it never asks and reports the same", async () => {
+  const { dir } = await oldCopy();
+  const ask = answers();
+  const r = await skills(["status", "--dir", dir], {}, { ask, interactive: true });
+  assert.equal(r.code, 1);
+  assert.match(r.out, /query-kb: out of date, a copy at version 0\.0\.1/);
+  assert.match(r.out, /Run okb-mcp skills install to fix this/);
+  assert.equal(ask.asked.length, 0);
+});
+
+test("with several skills, every check runs first and a 'no' for the second leaves the first untouched", async () => {
+  const source = tempDir("okb-mcp-fake-skills-");
+  for (const n of ["a-skill", "b-skill"]) {
+    mkdirSync(path.join(source, n));
+    writeFileSync(path.join(source, n, "SKILL.md"), `---\nname: ${n}\ndescription: x\n---\n**Version 1.0.0.** ${n}\n`);
+  }
+  const root = tempDir("okb-mcp-ask-");
+  const dir = path.join(root, "skills");
+  for (const n of ["a-skill", "b-skill"]) {
+    mkdirSync(path.join(dir, n), { recursive: true });
+    writeFileSync(path.join(dir, n, "SKILL.md"), `---\nname: ${n}\ndescription: x\n---\n**Version 0.9.0.** old ${n}\n`);
+  }
+  const ask = answers("y", "n");
+  await assert.rejects(installSkills(dir, { source, ask, interactive: true, now: NOW }), /Nothing was changed/);
+  assert.equal(ask.asked.length, 2, "asked once per skill");
+  assert.match(ask.asked[0], /a-skill/);
+  assert.match(ask.asked[1], /b-skill/);
+  for (const n of ["a-skill", "b-skill"]) assert.match(readFileSync(path.join(dir, n, "SKILL.md"), "utf8"), /old/);
+  assert.ok(!existsSync(path.join(root, "skills.backup")));
+  assert.deepEqual(readdirSync(dir).sort(), ["a-skill", "b-skill"]);
+
+  const yes = answers("y", "y");
+  const lines = await installSkills(dir, { source, copy: true, ask: yes, interactive: true, now: NOW });
+  assert.equal(lines.length, 2);
+  assert.deepEqual(readdirSync(path.join(root, "skills.backup")).sort(), [`a-skill-${STAMP}`, `b-skill-${STAMP}`]);
+});
+
+test("a refusal without a terminal names every skill and changes nothing, even the ones that were fine", async () => {
+  const source = tempDir("okb-mcp-fake-skills-");
+  for (const n of ["a-skill", "b-skill"]) {
+    mkdirSync(path.join(source, n));
+    writeFileSync(path.join(source, n, "SKILL.md"), `---\nname: ${n}\ndescription: x\n---\n**Version 1.0.0.** ${n}\n`);
+  }
+  const dir = path.join(tempDir("okb-mcp-ask-"), "skills");
+  mkdirSync(path.join(dir, "b-skill"), { recursive: true });
+  writeFileSync(path.join(dir, "b-skill", "mine.txt"), "mine");
+  await assert.rejects(installSkills(dir, { source, interactive: false }), /Nothing was changed/);
+  assert.ok(!existsSync(path.join(dir, "a-skill")));
 });
