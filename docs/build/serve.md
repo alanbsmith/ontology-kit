@@ -144,10 +144,10 @@ okb-mcp path/to/ontology-folder --skills all
 
 With `--skills all` the server prints the names of the KB's skills to standard error when it starts, so you can see them in your client's logs. With the default it prints how many it isn't serving. `--skills none` serves no skills at all, to compare an agent with and without them. The server checks each skill it serves when it starts, and each file comes with a SHA-256 digest that stays the same until the file changes, because hosts ask you to approve a skill again when it does. Hosts are still adding support, so a host that doesn't support the extension can't see them.
 
-To see what the server would serve, run `okb-mcp skills`. Add the KB's folder to list its own skills too, each marked "from the KB", with its file count, size and digest:
+To see what the server would serve, run `npx @ontology-kit/mcp skills`. Add the KB's folder to list its own skills too, each marked "from the KB", with its file count, size and digest:
 
 ```bash
-okb-mcp skills path/to/ontology-folder
+npx @ontology-kit/mcp skills path/to/ontology-folder
 ```
 
 A skill that the server would refuse shows up in the list with the reason, and the command exits with code 1.
@@ -155,10 +155,10 @@ A skill that the server would refuse shows up in the list with the reason, and t
 For a host without the extension, install `query-kb` into the folder where it loads skills from:
 
 ```bash
-okb-mcp skills install
+npx @ontology-kit/mcp skills install --copy
 ```
 
-By default it links the skill into `~/.claude/skills`, so updating the package updates the skill. Add `--copy` to copy it, or `--dir <folder>` to use another folder, such as `~/.cursor/skills`. `okb-mcp skills status` checks that the installed version matches. This installs only the bundled skills, never a KB's own, so a skill an author wrote is never put in your folder without you copying it there yourself.
+A link points into the package's folder, and `npx` keeps that folder in a cache it may clear, so run with `npx` only with `--copy`. With the package installed (`npm install -g @ontology-kit/mcp`, which puts `okb-mcp` on your path), `okb-mcp skills install` links the skill into `~/.claude/skills` instead, so updating the package updates the skill. `--copy` copies it, or `--dir <folder>` to use another folder, such as `~/.cursor/skills`. `npx @ontology-kit/mcp skills status` (or `okb-mcp skills status`) checks that the installed version matches. This installs only the bundled skills, never a KB's own, so a skill an author wrote is never put in your folder without you copying it there yourself.
 
 ## Competency questions as checks
 

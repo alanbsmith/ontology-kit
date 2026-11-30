@@ -83,6 +83,8 @@ The extension is new and the SDK this package builds on (`@modelcontextprotocol/
 
 ## See and install the skills
 
+The commands below write `okb-mcp`, which is on your path after `npm install -g @ontology-kit/mcp`. Without a global install, write `npx @ontology-kit/mcp` in its place. A link made by `skills install` points into the package's folder, and `npx` keeps that folder in a cache it may clear, so with `npx` use `--copy`.
+
 `okb-mcp skills` lists the skills the server can serve, so you can see them before you turn anything on:
 
 ```bash
