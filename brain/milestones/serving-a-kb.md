@@ -1,6 +1,6 @@
 ---
 summary: Serving a KB, planned as 0.3.0. Agents, apps, graph databases and an evaluation runner can use a KB.
-updated: 2026-11-29
+updated: 2026-11-30
 links: ["https://github.com/alanbsmith/ontology-kit/milestone/7", "Discussion #105"]
 ---
 
@@ -47,6 +47,7 @@ The milestone's issues are merged, and 0.3.0 is released with:
 - 2026-11-29: #194 merged `@ontology-kit/mcp` into `main` (#94, #95, #96, #98, #99, #159, #165, #195): five tools on the query layer, an opt-in `read_source`, skills served through the MCP skills extension (`--skills none|bundled|all`), `okb-mcp check` and `okb-mcp skills`, and `okb export --format eval-cases` (decision 0036, accepted). The #192 audit made `Ontology.root` and ten more members internal and removed `literalValue` and `MAX_DEPTH` from the reader's exports. `okb skills install` and `okb-mcp skills install` now ask before replacing an older or edited skill (meta-KB 2.8.1).
 - 2026-11-29: decision 0037 (KBs interoperate) was renumbered from a second 0033 and accepted. #192 closed after the owner read the audit.
 - 2026-11-29: left for 0.3.0: #179 (50k-node scaling, not blocking), cutting the release, and deprecating the `@ontology-kit/mcp` `0.3.0-bootstrap.0` once it has published (owner).
+- 2026-11-30: 0.3.0 released from `v0.3.0` (#201): the four packages at 0.3.0 with provenance, the first stable `@ontology-kit/mcp` (its `latest` tag now points at 0.3.0 and the bootstrap is deprecated), and the changelog entry. #179 moved to Team guardrails (0.4.0); follow-ups #197 and #198 filed. The milestone is closed.
 
 ## API surface review (#192)
 
