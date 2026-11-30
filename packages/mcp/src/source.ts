@@ -105,7 +105,14 @@ export function readSource(ont: Ontology, root: string, args: ReadSourceArgs, ma
   if (isOwnFile(inside) || isOwnFile(path.relative(realRoot, path.resolve(realRoot, localPath)))) throw unavailable;
   if (inside === "" || inside === ".." || inside.startsWith(`..${path.sep}`) || path.isAbsolute(inside)) throw unavailable;
   if (isDataFile(realRoot, realFile)) throw unavailable;
-  const all = readFileSync(realFile, "utf8").split("\n");
+  let all: string[];
+  try {
+    if (!statSync(realFile).isFile()) throw unavailable;
+    all = readFileSync(realFile, "utf8").split("\n");
+  } catch (err) {
+    if (err instanceof OkbMcpError) throw err;
+    throw unavailable; // a system error would carry the absolute path
+  }
   const total = all.length;
 
   const heads = headingsOf(all);

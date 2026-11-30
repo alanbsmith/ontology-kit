@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "node:test";
-import { cpSync, linkSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, linkSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
@@ -214,6 +214,30 @@ test("read_source keeps to the KB's documents: no dotfiles, save leftovers or ha
     assert.match(readSource(ont, root, { source: "Plain" }), /Plain: 2 lines/);
     assert.match(readSource(loadForServing(root).ontology, root, { source: "Button", heading: "Accessibility" }), /accessible name/);
   } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a directory or an unreadable file is reported as unavailable, without a system message or path", { skip: process.platform === "win32" }, () => {
+  const root = mkdtempSync(path.join(tmpdir(), "okb-mcp-dir-"));
+  try {
+    mkdirSync(path.join(root, "docs"));
+    writeFileSync(path.join(root, "locked.md"), "# Locked\n");
+    chmodSync(path.join(root, "locked.md"), 0o000);
+    const ont = Ontology.fromData(
+      [
+        { type: "Ontology", id: "ontology", name: "T" },
+        { type: "Source", id: "src.dir", title: "Dir", localPath: "docs" },
+        { type: "Source", id: "src.locked", title: "Locked", localPath: "locked.md" },
+      ] as unknown as OkbNode[],
+      [],
+    );
+    for (const source of ["Dir", "Locked"]) {
+      if (source === "Locked" && process.getuid?.() === 0) continue; // root can read it
+      assert.throws(() => readSource(ont, root, { source }), (e) => e instanceof OkbMcpError && /isn't available \(/.test(e.message) && !/EISDIR|EACCES|\/tmp|\/var/.test(e.message), source);
+    }
+  } finally {
+    chmodSync(path.join(root, "locked.md"), 0o600);
     rmSync(root, { recursive: true, force: true });
   }
 });
