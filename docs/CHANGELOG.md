@@ -6,6 +6,67 @@ Package releases come first, newest first, in the [Keep a Changelog](https://kee
 
 ## Package releases
 
+### 0.3.0 (2026-11-30)
+
+#### Breaking changes
+
+- feat(mcp)!: Add @ontology-kit/mcp, an MCP server for a KB ([#194](https://github.com/alanbsmith/ontology-kit/pull/194))
+  Changes to what `@ontology-kit/reader` exports or shows in its published types, pre-1.0:
+
+  - `literalValue` is no longer exported. It had no users outside the reader. Use `Ontology.statedValues` or `literalValues`.
+  - These `Ontology` methods are no longer in the published types: `up`, `isSub`, `disjointImplied`, `reaches`, `classContext`, `isAttached`, `inheritedFixed`, `conventions`, `step`, `slotsOfClasses`. They were undocumented and okb used them internally. A program that called them has to do the same work with the documented reading methods (see "Reading ontologies from code" in `docs/FORMAT.md`).
+  - `Ontology.root` is read-only and no longer in the published types.
+
+  `@ontology-kit/mcp` is new in this release, so nothing in it is breaking. For a program that starts the server itself, `createServer` takes `readSource: { root }` in place of `readSource` plus `root`, and refuses `readSource` with `evidence` of `locator` or `none`.
+
+#### CLI
+
+- fix(okb): Write release manifests atomically ([#153](https://github.com/alanbsmith/ontology-kit/pull/153), [@alanbsmith](https://github.com/alanbsmith))
+  `okb release` now writes its manifests atomically. A failed or interrupted write can no longer leave a truncated `manifest.json` that blocks the next release attempt.
+- feat: Serve a KB (0.3.0) ([#178](https://github.com/alanbsmith/ontology-kit/pull/178), [@alanbsmith](https://github.com/alanbsmith))
+  0.3.0 is about using a KB from outside okb: agents, graph databases and evaluation runners.
+
+  - **Query a KB.** `okb query '<json>'` runs a read-only `find`, `traverse` or `slots` query and prints what it reaches. The reader package exports the same query layer (`query`, `queryFind`, `queryTraverse`, `querySlots`, `queryGet`, `checkQuery`), so a program gets the same answers as the CLI.
+  - **Competency questions with answers.** `okb cq answer` stores the query and expected names for a question, and `okb cq check` runs every stored one against the files and fails when an answer changed.
+  - **Load a KB into a graph database.** `okb export --format cypher` writes an idempotent, indexed openCypher script, `--format neo4j-csv` and `--format neptune-csv` write bulk-loader CSVs, and `--since <version>` writes only what changed since a release. New guides cover loading into Neo4j or Neptune and running a local graph playground.
+  - **Saves survive being interrupted.** A save cut short is now finished the next time the KB loads or is edited. A new rule, `struct-no-save-leftovers`, warns about leftover temporary files, and `okb validate` and `okb check` report it.
+  - **`property` and `relationship` are real commands**, and the CLI help is one short line per command. Behavior, exit codes and `--json` output are unchanged, and the `--json` shapes are now pinned by tests.
+  - **Faster on large KBs.** Name lookups use an index, so a 10,000-node ontology builds in 1.9 seconds instead of 7.7.
+  - **Alpha releases** are published from a `prerelease/alpha` branch under the `alpha` dist-tag, and never under `latest`.
+
+- feat(mcp)!: Add @ontology-kit/mcp, an MCP server for a KB ([#194](https://github.com/alanbsmith/ontology-kit/pull/194), [@alanbsmith](https://github.com/alanbsmith))
+  New package `@ontology-kit/mcp`: run `npx @ontology-kit/mcp <folder>` to serve a KB to an agent over MCP. The agent gets five read-only tools to describe the KB, find and read nodes, follow links and list the rules, each with the verbatim quotes behind it. Rules that haven't been verified are held back unless you pass `--include-unverified`. `read_source`, which returns the text of a cited source document, is off unless you pass `--read-source`.
+
+  `okb skills install` and `okb-mcp skills install` now ask before replacing a skill folder that is older, edited or not theirs. They list the files that differ and keep the replaced folder in a backup folder next to the skills folder. Without a terminal they refuse unless you pass `--force`. Before, `okb skills install` replaced an older copy without asking. The skills that offer the command now tell an agent to show the user what it found and to use `--force` only after they agree (meta-KB 2.8.1).
+
+#### Reader
+
+- fix(reader): Make stale-lock takeover exclusive with a claim file ([#154](https://github.com/alanbsmith/ontology-kit/pull/154), [@alanbsmith](https://github.com/alanbsmith))
+  A lock left by a crashed okb command is now taken over exclusively, so two commands can't both end up holding a KB's write lock. One rare case remains, for locks held by another machine on a shared folder, and is documented.
+
+#### Documentation
+
+- docs: Add a project brain ([#155](https://github.com/alanbsmith/ontology-kit/pull/155), [@alanbsmith](https://github.com/alanbsmith))
+- docs: Plan the road to 1.0 ([#166](https://github.com/alanbsmith/ontology-kit/pull/166), [@alanbsmith](https://github.com/alanbsmith))
+- docs: Split the vision and the plan, and accept decisions 0021 to 0030 ([#173](https://github.com/alanbsmith/ontology-kit/pull/173), [@alanbsmith](https://github.com/alanbsmith))
+- docs: Record the #105 update in the brain ([#174](https://github.com/alanbsmith/ontology-kit/pull/174), [@alanbsmith](https://github.com/alanbsmith))
+- docs: Record the command-table decision for #8 ([#177](https://github.com/alanbsmith/ontology-kit/pull/177), [@alanbsmith](https://github.com/alanbsmith))
+- docs: Propose decision 0033, KBs interoperate across teams ([#180](https://github.com/alanbsmith/ontology-kit/pull/180), [@alanbsmith](https://github.com/alanbsmith))
+- docs: Record decision 0035, split milestones past 10–15 issues ([#193](https://github.com/alanbsmith/ontology-kit/pull/193), [@alanbsmith](https://github.com/alanbsmith))
+- docs: Accept decision 0037 and close out the serving milestone ([#196](https://github.com/alanbsmith/ontology-kit/pull/196), [@alanbsmith](https://github.com/alanbsmith))
+
+#### Infrastructure
+
+- test(okb): Cover a failed write of the root release manifest ([#156](https://github.com/alanbsmith/ontology-kit/pull/156), [@alanbsmith](https://github.com/alanbsmith))
+- chore: Add an epic issue template for milestone trackers ([#170](https://github.com/alanbsmith/ontology-kit/pull/170), [@alanbsmith](https://github.com/alanbsmith))
+- ci(release): Accept only a stable vX.Y.Z tag ([#199](https://github.com/alanbsmith/ontology-kit/pull/199), [@alanbsmith](https://github.com/alanbsmith))
+- ci: Audit the workflows with zizmor, with a 7-day Dependabot cooldown ([#200](https://github.com/alanbsmith/ontology-kit/pull/200), [@alanbsmith](https://github.com/alanbsmith))
+
+#### Dependencies
+
+- chore(deps): Bump markdownlint-cli2 from 0.23.3 to 0.24.2 ([#124](https://github.com/alanbsmith/ontology-kit/pull/124), [@dependabot](https://github.com/dependabot))
+- chore(deps): Bump typescript from 5.9.3 to 7.0.2 ([#172](https://github.com/alanbsmith/ontology-kit/pull/172), [@alanbsmith](https://github.com/alanbsmith))
+
 ### 0.2.0 (2026-11-24)
 
 #### Breaking changes

@@ -78,9 +78,14 @@ subpath
 Typecheck
 commitlint
 PRs
-Dependabot
+[Dd]ependabot
 husky
 Ajv
 uncited
 codeowners
 [Ee]vals?
+CSVs
+interoperate
+ci|CI
+zizmor
+cooldown
