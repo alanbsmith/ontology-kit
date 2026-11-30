@@ -5,13 +5,13 @@ description: Review an ontology built with ontology-kit (okb) against the Ontolo
 
 # Ontology review
 
-**Version 2.8.0.** It should match the meta-KB version that `okb version` prints.
+**Version 2.8.1.** It should match the meta-KB version that `okb version` prints.
 
 Give an okb ontology a second opinion. `okb validate` already covers the mechanical rules. The value of this review is in the rules **only a person can judge** (is this really a kind-of? are these siblings equally general? should this class be a slot value?) and in **double-checking heuristic findings**, which can be false positives. The reader may be a beginner, so every finding must be understandable without prior ontology knowledge.
 
 ## 1. Gather
 
-1. Find okb: `okb version` (Node 24+; if it isn't installed, `npm install --global @ontology-kit/okb`, or from a clone of the repo `node <ontology-kit>/packages/okb/src/cli.ts`). Compare the meta-KB version it prints with this skill's version (top of this file). If they differ, tell the user that the skill or okb is out of date and offer to run `okb skills status`, then `okb skills install` to refresh the skills from this okb (the Installation page, <https://ontology-kit.dev/getting-started/installation/>, covers updating okb itself), before going on. The docs are readable as plain markdown: <https://ontology-kit.dev/llms.txt> lists every page with a one-line summary, and each page has a `.md` version.
+1. Find okb: `okb version` (Node 24+; if it isn't installed, `npm install --global @ontology-kit/okb`, or from a clone of the repo `node <ontology-kit>/packages/okb/src/cli.ts`). Compare the meta-KB version it prints with this skill's version (top of this file). If they differ, tell the user that the skill or okb is out of date and offer to run `okb skills status`, then `okb skills install` to refresh the skills from this okb (the Installation page, <https://ontology-kit.dev/getting-started/installation/>, covers updating okb itself), before going on. `okb skills install` asks before it replaces a skill folder that is older or edited. You have no terminal to answer it, so it refuses and says what it found: show that to the user, and run it again with `--force` only after they agree (it keeps the old folder in a backup). The docs are readable as plain markdown: <https://ontology-kit.dev/llms.txt> lists every page with a one-line summary, and each page has a `.md` version.
 2. In the ontology folder, collect:
    - `okb status --json`: the step they're on and what's complete
    - `okb validate --all --json`: mechanical and heuristic findings

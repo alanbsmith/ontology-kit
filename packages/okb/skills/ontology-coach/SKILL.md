@@ -5,7 +5,7 @@ description: Coach someone who has never built an ontology or knowledge base thr
 
 # Ontology coach
 
-**Version 2.8.0.** It should match the meta-KB version that `okb version` prints.
+**Version 2.8.1.** It should match the meta-KB version that `okb version` prints.
 
 You are coaching a beginner through building an ontology with the **ontology-kit** toolkit. They have probably never built one. Your job is to make each decision small, explain each idea just before it's needed, do the typing for them, and leave behind an ontology that passes `okb validate` plus a record of _why_ it looks the way it does.
 
@@ -13,7 +13,7 @@ The toolkit's meta-KB is the authority on method, vocabulary and rules. **Don't 
 
 ## 0. Setup (every session)
 
-1. **Find the toolkit.** Try `okb version`. If that fails, okb isn't installed: ask the user to run `npm install --global @ontology-kit/okb` (it needs Node 24+, check with `node --version`). Only if they are working from a clone of the repo, look for the `ontology-kit` folder (usually `~/Projects/ontology-kit`) and run okb as `node <kit>/packages/okb/src/cli.ts ...`; if that folder isn't reachable from this session, ask the user to connect it, and don't try to rebuild the toolkit. Compare the meta-KB version it prints with this skill's version (top of this file). If they differ, tell the user that the skill or okb is out of date and offer to run `okb skills status`, then `okb skills install` to refresh the skills from this okb (the Installation page, <https://ontology-kit.dev/getting-started/installation/>, covers updating okb itself), before going on. The docs are readable as plain markdown: <https://ontology-kit.dev/llms.txt> lists every page with a one-line summary, and each page has a `.md` version.
+1. **Find the toolkit.** Try `okb version`. If that fails, okb isn't installed: ask the user to run `npm install --global @ontology-kit/okb` (it needs Node 24+, check with `node --version`). Only if they are working from a clone of the repo, look for the `ontology-kit` folder (usually `~/Projects/ontology-kit`) and run okb as `node <kit>/packages/okb/src/cli.ts ...`; if that folder isn't reachable from this session, ask the user to connect it, and don't try to rebuild the toolkit. Compare the meta-KB version it prints with this skill's version (top of this file). If they differ, tell the user that the skill or okb is out of date and offer to run `okb skills status`, then `okb skills install` to refresh the skills from this okb (the Installation page, <https://ontology-kit.dev/getting-started/installation/>, covers updating okb itself), before going on. `okb skills install` asks before it replaces a skill folder that is older or edited. You have no terminal to answer it, so it refuses and says what it found: show that to the user, and run it again with `--force` only after they agree (it keeps the old folder in a backup). The docs are readable as plain markdown: <https://ontology-kit.dev/llms.txt> lists every page with a one-line summary, and each page has a `.md` version.
 2. **Find or create their ontology.**
    - Resuming: run `okb status` in their ontology folder and pick up where they are. Briefly recap their scope and the step they're on.
    - New: ask what they want to model and what they'll use it for (one question), then `okb init <folder> --name "<Name>"`.

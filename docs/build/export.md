@@ -42,7 +42,7 @@ cat coffee.cypher
 
 ```text
 Wrote coffee.cypher: 1 nodes, 0 relationships (cypher).
-// Coffee Shop: exported by okb (meta-KB 2.8.0)
+// Coffee Shop: exported by okb (meta-KB 2.8.1)
 // Every node carries the OkbNode label and okbId, and MERGE matches on them, so you can run this script again without clearing the database. Neptune has no constraints: drop the first statement there.
 
 CREATE CONSTRAINT okb_id_unique IF NOT EXISTS FOR (n:OkbNode) REQUIRE n.okbId IS UNIQUE;
