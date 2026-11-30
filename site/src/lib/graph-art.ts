@@ -10,7 +10,7 @@
  * Colors are not baked in. Every stroke and fill points at --color-art-1..6 (see tokens.css), so
  * the art follows the theme, high contrast and the color-vision setting with no variants here.
  *
- * Plain, erasable TypeScript with no Astro imports, so tests/graph-art.test.ts can import it.
+ * Plain, erasable TypeScript with no Astro imports, so Node can run it outside Astro.
  *
  * GENERATOR VERSION 5 (the version 2 grid network again, after the cluster layouts of versions 3 and 4
  * were dropped; thinner lines, and the columns scale with the width, 20 at the default 2000).
