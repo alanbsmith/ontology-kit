@@ -74,6 +74,18 @@ describe("release checks", () => {
     }
   });
 
+  it("accepts only a stable vX.Y.Z tag, even when the packages and the changelog agree with another one", () => {
+    for (const tag of ["v0.2.0-alpha.1", "v0.4.0-alpha.12", "v1.0.0-alpha", "v0.2.0-rc.1", "v0.2.0-bootstrap.0", "0.2.0", "v0.2", "v0.2.0 "]) {
+      const version = tag.trim().replace(/^v/, "");
+      const root = fixture([version, version, version, version], LOG.replace("### 0.2.0 (2030-01-02)", `### ${version} (2030-01-02)`));
+      try {
+        assert.throws(() => check(tag, root), /isn't a stable version tag/, tag);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    }
+  });
+
   it("exits non-zero from the command line when the tag is wrong", () => {
     assert.throws(() => execFileSync(process.execPath, [join(REPO, "scripts", "release.ts"), "notes", "v9.9.9"], { stdio: "pipe" }));
   });
