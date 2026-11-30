@@ -195,3 +195,17 @@ test("a class's fixed value that has a comma and a dash in it is one answer", as
   assert.deepEqual(rs.map((r) => r.status), ["pass", "fail"], rs.map(describeResult).join("\n"));
   assert.deepEqual(rs[0]!.actual, ["ACME, Inc. — Global"]);
 });
+
+test("a class's fixed value that contains an inherited-from separator in the middle is one answer", async () => {
+  const { nodes, edges } = syntheticData();
+  const book = nodes.find((n) => n.id === "c.book") as unknown as Record<string, unknown>;
+  book.fixedValues = { "s.genre": "ACME (inherited from Ann) Global" };
+  nodes.push(
+    { type: "CompetencyQuestion", id: "cq.1", text: "genre?", createdAt: "2026-01-01T00:00:00Z", answer: { query: { traverse: { from: "Book", slot: "genre" } }, expect: ["ACME (inherited from Ann) Global"] } } as unknown as OkbNode,
+    { type: "CompetencyQuestion", id: "cq.2", text: "genre, cut?", createdAt: "2026-01-01T00:00:01Z", answer: { query: { traverse: { from: "Book", slot: "genre" } }, expect: ["ACME"] } } as unknown as OkbNode,
+  );
+  edges.push({ from: "c.book", type: "HAS_SLOT", to: "s.genre" });
+  const rs = await results(writeFolder(nodes, edges));
+  assert.deepEqual(rs.map((r) => r.status), ["pass", "fail"], rs.map(describeResult).join("\n"));
+  assert.deepEqual(rs[0]!.actual, ["ACME (inherited from Ann) Global"]);
+});

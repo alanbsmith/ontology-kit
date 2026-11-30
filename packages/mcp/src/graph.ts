@@ -254,7 +254,7 @@ export function resolveRelationship(ont: Ontology, ref: string): { slot: OkbNode
 // Property values as text -----------------------------------------------
 
 /** Text that `splitValues` or the `get` tool's own annotations (`(from X)`, `(inherited from X)`) would misread, so it is written as a JSON string. */
-const NEEDS_QUOTES = /, |^"|[\r\n]| — | \((?:from|inherited from) [^)]*\)$/;
+const NEEDS_QUOTES = /, |^"|[\r\n]| — | \(inherited from | \((?:from|inherited from) [^)]*\)$/;
 
 /** One value of a property as the `get` tool prints it. Text that would read as a list, a quote, a second line or an annotation is written as a JSON string, so ordinary values keep their plain form. */
 function valueText(v: unknown): string {
