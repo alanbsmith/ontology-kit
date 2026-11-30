@@ -349,3 +349,19 @@ test("an ambiguous heading lists a bounded number of matches, not every one", ()
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("an ambiguous heading under a very long parent heading stays within the character budget", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "okb-mcp-source-"));
+  try {
+    const parent = "P".repeat(50_000);
+    writeFileSync(path.join(dir, "long.md"), `# ${parent}\n\n## Notes\n\none\n\n## Notes\n\ntwo\n`);
+    const ont = Ontology.fromData(
+      [{ type: "Ontology", id: "ontology", name: "T" }, { type: "Source", id: "src.long", title: "Long", localPath: "long.md" }] as unknown as OkbNode[],
+      [],
+    );
+    assert.throws(() => readSource(ont, dir, { source: "Long", heading: "Notes" }), (e) =>
+      e instanceof OkbMcpError && /matches 2 headings/.test(e.message) && e.message.length <= 12_500);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

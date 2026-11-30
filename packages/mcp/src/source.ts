@@ -151,8 +151,19 @@ export function readSource(ont: Ontology, root: string, args: ReadSourceArgs, ma
       throw new OkbMcpError(`No heading "${args.heading}" in ${title}. Headings:\n${outline()}`);
     }
     if (hits.length > 1) {
-      const shown = hits.slice(0, MAX_LISTED_HEADINGS).map((h) => `  ${h.path.join(" › ")} (line ${h.line})`);
-      const list = [...shown, ...(hits.length > shown.length ? [`  … ${hits.length - shown.length} more`] : [])].join("\n");
+      // At most MAX_LISTED_HEADINGS entries and maxChars characters in all, each entry clipped, so long headings can't flood the reply either.
+      const rows = hits.slice(0, MAX_LISTED_HEADINGS).map((h) => {
+        const row = `  ${h.path.join(" › ")} (line ${h.line})`;
+        return row.length > 300 ? `${row.slice(0, 300)}… (line ${h.line})` : row;
+      });
+      let used = 0;
+      let keep = 0;
+      for (const row of rows) {
+        if (used + row.length + 1 > maxChars && keep > 0) break;
+        used += row.length + 1;
+        keep++;
+      }
+      const list = [...rows.slice(0, keep), ...(hits.length > keep ? [`  … ${hits.length - keep} more`] : [])].join("\n");
       throw new OkbMcpError(`"${args.heading}" matches ${hits.length} headings in ${title}; give a longer path or use lines:\n${list}`);
     }
     const h = hits[0]!;
