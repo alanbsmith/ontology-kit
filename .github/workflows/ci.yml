@@ -137,7 +137,7 @@ jobs:
           echo '{"name":"install-test","private":true}' > package.json
           npm install --omit=optional --no-audit --no-fund "$RUNNER_TEMP"/tarballs/*.tgz
           ./node_modules/.bin/okb version
-          # The MCP server starts and answers a client on Node 24 (the package test runs the full check on Node 26).
+          # On Node 24 this only checks that okb-mcp loads and prints its help. The package test starts the server and talks to it, on Node 26.
           ./node_modules/.bin/okb-mcp --help
           node node_modules/ontology-kit/bin/okb.js version
           ./node_modules/.bin/okb init my-ontology

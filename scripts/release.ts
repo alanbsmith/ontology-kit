@@ -17,7 +17,8 @@ import { dirname, join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
-// In publish order: okb depends on the reader, the ontology-kit wrapper depends on okb, and mcp depends on the reader.
+// The four packages. The release workflow publishes them in dependency order: the reader first, then okb and mcp (both depend on it), then the
+// ontology-kit wrapper (which depends on okb). This list is for reading and writing versions, so its order doesn't matter.
 export const PACKAGES = ["packages/reader", "packages/okb", "packages/ontology-kit", "packages/mcp"];
 
 const SEMVER = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
