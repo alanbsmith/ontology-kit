@@ -1,5 +1,5 @@
 # Checks that every change must pass. The jobs' names are the status checks to require on `main`:
-#   Typecheck, Build and test, Generated files, Docs, Site, Node 24 runtime
+#   Typecheck, Build and test, Generated files, Docs, Site, Node 24 runtime, Workflow security
 # `workflow_call` lets the release workflow reuse the whole set before it publishes.
 name: CI
 
@@ -94,6 +94,26 @@ jobs:
       # Prettier, markdownlint and Vale. scripts/vale.sh runs `vale sync` for the style packages.
       # Vale fails the step on errors only; its warnings and suggestions print and pass.
       - run: pnpm lint:docs
+
+  # Audits the workflows for security problems with zizmor, through its own action. It fails the job on medium and
+  # above only: the low and informational findings today are style (`./` versus `$/` for local actions) and the
+  # packed-install step, so they are filtered out.
+  workflow-security:
+    name: Workflow security
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The action checks the zizmor release it installs against a hash recorded in the action itself, and online
+      # audits use the job's own token. Findings show as annotations on the run, not in the security tab.
+      - name: zizmor
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          min-severity: medium
+          advanced-security: false
+          annotations: true
 
   site:
     name: Site
