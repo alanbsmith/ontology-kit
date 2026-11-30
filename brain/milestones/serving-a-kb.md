@@ -1,6 +1,6 @@
 ---
 summary: Serving a KB, planned as 0.3.0. Agents, apps, graph databases and an evaluation runner can use a KB.
-updated: 2026-11-28
+updated: 2026-11-29
 links: ["https://github.com/alanbsmith/ontology-kit/milestone/7", "Discussion #105"]
 ---
 
@@ -43,6 +43,10 @@ The milestone's issues are merged, and 0.3.0 is released with:
 - 2026-11-29: #96 `okb-mcp` serves skills through the MCP skills extension (SEP-2640): the list and get methods, files at `skill://<name>/...`, digests from file bytes. A KB's own skills live in `<kb>/skills/`; a flag turned it off (replaced the same day by skill sets, below). The SDK (1.32) has no support, so the methods sit on its low-level handlers; hosts on the newer stateless protocol revision need an SDK that speaks it.
 - 2026-11-29: Skill sets replace the on/off flag: `--skills none|bundled|all` (default `bundled`) and `ServerOptions.skills?: "none" | "bundled" | { kb: string }`. `--no-skills` and `skills: false` never shipped. A KB's own skills are instructions its author wrote, so serving them is an explicit choice.
 - 2026-11-29: `okb skills install` and `okb-mcp skills install` behave the same where something is already installed: anything that would be replaced and might lose something (an older or edited copy, a folder that isn't the skill, a link elsewhere) is shown with its differing files and confirmed with `Replace it? (y/N)` on a terminal; without one it refuses unless `--force`; a replaced folder is kept in `<skills dir>.backup/<skill>-<UTC time>/`. The packages stay independent, with the same behavior and wording written twice.
+- 2026-11-29: #178 merged `serving` into `main`.
+- 2026-11-29: #194 merged `@ontology-kit/mcp` into `main` (#94, #95, #96, #98, #99, #159, #165, #195): five tools on the query layer, an opt-in `read_source`, skills served through the MCP skills extension (`--skills none|bundled|all`), `okb-mcp check` and `okb-mcp skills`, and `okb export --format eval-cases` (decision 0036, accepted). The #192 audit made `Ontology.root` and ten more members internal and removed `literalValue` and `MAX_DEPTH` from the reader's exports. `okb skills install` and `okb-mcp skills install` now ask before replacing an older or edited skill (meta-KB 2.8.1).
+- 2026-11-29: decision 0037 (KBs interoperate) was renumbered from a second 0033 and accepted. #192 closed after the owner read the audit.
+- 2026-11-29: left for 0.3.0: #179 (50k-node scaling, not blocking), cutting the release, and deprecating the `@ontology-kit/mcp` `0.3.0-bootstrap.0` once it has published (owner).
 
 ## API surface review (#192)
 

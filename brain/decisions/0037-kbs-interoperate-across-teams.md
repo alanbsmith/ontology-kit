@@ -1,9 +1,9 @@
 ---
 summary: A team can reference and extend another team's released KB at a pinned version, whatever okb version each uses; KB versions stay separate from okb's.
-status: proposed
+status: accepted
 decided-by: owner, on a recommendation
 date: 2026-11-28
-updated: 2026-11-28
+updated: 2026-11-29
 links: ["#31", "#32", "#33", "#101", "Discussion #105", "0026-road-to-one-point-zero-guardrails.md", "0027-cross-kb-references-before-one-point-zero.md"]
 ---
 
