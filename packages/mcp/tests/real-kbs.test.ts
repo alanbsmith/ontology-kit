@@ -30,7 +30,7 @@ test("wine: edge properties and class-level links", () => {
 test("wine: find filters on relationships, values a class fixes and values an instance states", () => {
   assert.match(find(wine, { class: "Wine", where: { maker: "Chateau Morgon" } }), /^1 match:\n- instance Chateau Morgon Beaujolais/);
   assert.match(find(wine, { class: "Winery", where: { produces: "Chateau Morgon Beaujolais" } }), /^1 match:\n- instance Chateau Morgon\b/);
-  // Colour is stated on the class RedWine, and an instance inherits it.
+  // Color is stated on the class RedWine, and an instance inherits it.
   assert.match(find(wine, { class: "Wine", where: { color: "red" }, type: "instance" }), /Chateau Morgon Beaujolais/);
   assert.match(find(wine, { allows: { color: "rose" }, type: "class" }), /class Wine: /);
 });
