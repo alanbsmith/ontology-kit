@@ -67,7 +67,13 @@ okb skills install
 
 Claude Code loads skills from `~/.claude/skills/`, and Cursor reads that folder too. By default each skill is a link to the folder inside your okb install, so it stays current when okb updates. Add `--copy` to copy the folders instead (run the command again after you update okb), or `--dir <folder>` to use another skills folder, such as `~/.cursor/skills`. The `OKB_SKILLS_DIR` environment variable sets the folder as well.
 
-Installing again is safe. It replaces a link to an older okb, a broken link or an older copy. It refuses to touch a folder in that place that isn't one of okb's skills, and says what it found and that nothing changed. If you want okb to delete it and take its place, run `okb skills install --force`.
+Installing again is safe. It does nothing for a skill that is already in place (a link to this okb, or a copy identical to okb's files), and it replaces a link that points nowhere any more. For anything else that is there, such as an older or edited copy, a folder that isn't one of okb's skills or a link to somewhere else, it shows what it found, which files differ from okb's skill and what would change, and asks:
+
+```text
+Replace it? (y/N)
+```
+
+Only `y` or `yes` continues. Anything else, an empty answer or end of input leaves everything as it was and exits with code 2. A copy is replaced only after you confirm, and the old folder is kept: it is moved to a `.backup` folder next to the skills folder (`~/.claude/skills.backup/<skill>-<UTC time>/`), not into it, because Claude Code and Cursor load every folder with a `SKILL.md` and a backup inside would load twice. A replaced link needs no backup, and what it pointed to isn't touched. It asks only in a terminal. A script, a CI job or an agent has none, so there it refuses, says what it found and changes nothing, unless you pass `--force`, which replaces without asking and still keeps the backup. Every check runs before anything changes and it asks once per skill, so a "no" for any skill stops the whole run.
 
 To see what's installed and whether it matches your okb, run `okb skills status`. It exits with code 1 when a skill is missing or out of date:
 

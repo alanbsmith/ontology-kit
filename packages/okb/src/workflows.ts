@@ -12,7 +12,7 @@ import { exportGraph, toCypher } from "./export.ts";
 import { changeSetCypher } from "./export-changes.ts";
 import { CSV_FORMATS, toNeo4jCsv, toNeptuneCsv, type CsvFiles, type CsvFormat } from "./export-csv.ts";
 import { diffOntologies } from "./diff.ts";
-import { installSkills, skillsStatus } from "./skills.ts";
+import { type Ask, installSkills, skillsStatus } from "./skills.ts";
 import * as ops from "./ops.ts";
 import * as prov from "./provenance.ts";
 import { computeStatus } from "./status.ts";
@@ -274,8 +274,8 @@ export function explainData(hits: readonly Explainable[]) {
 export const versionLine = () => `okb ${PACKAGE_VERSION} · meta-KB ${MetaKB.get().version}`;
 
 /** `okb skills install` and `okb skills status`, for the packaged skills and this meta-KB version. */
-export function skillsInstallReport(o: { dir?: string; copy?: boolean; force?: boolean }) {
-  return installSkills({ dir: o.dir, metaVersion: MetaKB.get().version, copy: o.copy, force: o.force });
+export function skillsInstallReport(o: { dir?: string; copy?: boolean; force?: boolean; interactive?: boolean; ask?: Ask }) {
+  return installSkills({ dir: o.dir, metaVersion: MetaKB.get().version, copy: o.copy, force: o.force, interactive: o.interactive, ask: o.ask });
 }
 export function skillsStatusReport(o: { dir?: string }) {
   const metaVersion = MetaKB.get().version;
