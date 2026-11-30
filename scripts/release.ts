@@ -2,7 +2,7 @@
  * Release helpers, used by .github/workflows/release.yml and tested in packages/okb/tests/release.test.ts.
  *
  *   node scripts/release.ts check [vX.Y.Z]   All four packages have the same version (and it matches the tag, if given),
- *                                            and docs/CHANGELOG.md has a dated entry for it.
+ *                                            and docs/CHANGELOG.md has a dated entry for it. Only a stable `vX.Y.Z` tag is accepted: alphas are never tagged.
  *   node scripts/release.ts notes <vX.Y.Z>   Prints the GitHub release notes: that changelog entry, formatted for a release page.
  *   node scripts/release.ts version          Prints the package version.
  *   node scripts/release.ts alpha-version    Prints the alpha version for HEAD: the next minor after the newest stable tag, plus
@@ -22,6 +22,8 @@ const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 export const PACKAGES = ["packages/reader", "packages/okb", "packages/ontology-kit", "packages/mcp"];
 
 const SEMVER = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
+/** A tag that may start a release: a stable version with a leading v, and nothing after it. */
+const STABLE_TAG = /^v\d+\.\d+\.\d+$/;
 
 export function packageVersions(root = ROOT): Record<string, string> {
   const out: Record<string, string> = {};
@@ -89,6 +91,12 @@ function previousTagOf(tag: string): string | undefined {
 
 /** Throws unless the tag, the packages and the changelog agree. Returns the version. */
 export function check(tag?: string, root = ROOT): string {
+  // Only a stable tag (vX.Y.Z) starts a release. Alphas publish from the prerelease/alpha branch with a computed
+  // version and are never tagged, and no other prerelease is tagged either, so anything else is a mistake (a tag like
+  // v0.4.0-alpha.1 would publish under the alpha dist-tag and make a GitHub release).
+  if (tag !== undefined && !STABLE_TAG.test(tag)) {
+    throw new Error(`${tag} isn't a stable version tag (vX.Y.Z). Only stable releases are tagged: alphas publish from the prerelease/alpha branch with a computed version and are never tagged. Delete the tag.`);
+  }
   const version = releaseVersion(root);
   if (tag !== undefined && tag !== `v${version}`) {
     throw new Error(`The tag is ${tag}, but the packages are at version ${version} (expected v${version}).`);
