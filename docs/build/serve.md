@@ -175,7 +175,7 @@ That check reads the files, so it tells you the KB is right and not what an agen
 npx @ontology-kit/mcp check path/to/your-kb
 ```
 
-It starts the server in the same process, turns each stored query into the tool call an agent would make (`find`, `traverse` or `get`), reads the names the tool lists and compares them with the expected names, the same way `okb cq check` does. The report and the exit codes match: 0 when every answered question passes, 1 when one fails. Add `--json` for the results as data and `--include-unverified` to serve unverified rules, as the server does.
+It starts the server in the same process, turns each stored query into the tool call an agent would make (`find`, `traverse` or `get`), reads the names the tool lists and compares them with the expected names, the same way `okb cq check` does. The report and the exit codes match: 0 when every answered question passes, 1 when one fails. Add `--json` for the results as data and `--include-unverified` to serve unverified rules, as the server does. Without it the check holds back unverified rules and the links that point at them, as the server does by default, so a question answered through one of those links fails here and can still pass in `okb cq check`, which reads every file.
 
 A stored query the tools can't ask, such as a `where` that needs several values for one property, shows as "can't be asked through the tools" with the reason. It counts as a failure, so the check never passes by skipping a question. To run the check on every pull request, see [Check a KB in CI](check-in-ci.md).
 

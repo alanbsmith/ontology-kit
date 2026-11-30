@@ -18,7 +18,7 @@ The server speaks MCP over stdio, so you start it from an MCP client, for exampl
 { "mcpServers": { "wine": { "command": "okb-mcp", "args": ["path/to/ontology-folder"] } } }
 ```
 
-The folder is the one that holds `okb.json`, `nodes.jsonl` and `edges.jsonl`. The server reads it with [`@ontology-kit/reader`](../reader/README.md), so any okb format version the reader loads works, including folders still on `nodes.json` and `edges.json` (`okb-lpg/1` and `okb-lpg/2`) and the current `okb-lpg/3`.
+`okb-mcp check` and `okb-mcp skills` are commands, so a KB folder with one of those names has to be written `./check` or `./skills`. The folder is the one that holds `okb.json`, `nodes.jsonl` and `edges.jsonl`. The server reads it with [`@ontology-kit/reader`](../reader/README.md), so any okb format version the reader loads works, including folders still on `nodes.json` and `edges.json` (`okb-lpg/1` and `okb-lpg/2`) and the current `okb-lpg/3`.
 
 | Option                                                  | What it does                                                                                    |
 | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
@@ -112,7 +112,7 @@ The folder is `--dir`, else `$OKB_SKILLS_DIR`, else `~/.claude/skills`, as for `
 npx @ontology-kit/mcp check path/to/your-kb
 ```
 
-It starts the server in the same process, asks each stored query as the tool call an agent would make (`find`, `traverse`, or `get` for a property's value), and compares the names the tool lists with the expected names. It prints the same lines as `okb cq check` and exits 0 when every answered question passes and 1 when one fails. `--json` prints the results as data, and `--include-unverified` serves unverified rules, as the server does. A stored query the tools can't ask is reported as "can't be asked through the tools", with the reason, and counts as a failure.
+It starts the server in the same process, asks each stored query as the tool call an agent would make (`find`, `traverse`, or `get` for a property's value), and compares the names the tool lists with the expected names. It prints the same lines as `okb cq check` and exits 0 when every answered question passes and 1 when one fails. `--json` prints the results as data, and `--include-unverified` serves unverified rules, as the server does. Without it, `check` holds back unverified rules and the links that point at them, as the server does by default, so a question answered through one of those links fails in `okb-mcp check` and can still pass in `okb cq check`, which reads every file. Add `--include-unverified` to see what the question gets when they're served. A stored query the tools can't ask is reported as "can't be asked through the tools", with the reason, and counts as a failure.
 
 ## Use it from code
 

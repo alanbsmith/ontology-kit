@@ -11,7 +11,11 @@ Asks each competency question's stored query (okb cq answer) through the server'
 would, and compares the names the tools list with the expected answer. Prints pass, fail or "can't be
 asked through the tools" for each question, and exits 1 when any fails, as \`okb cq check\` does.
 
-  --include-unverified   also serve rules that haven't been verified, as the server's flag does
+Like the server, it holds back unverified rules, and any link whose \`rule\` property points at one. A
+question whose answer comes through such a link fails here and can still pass in \`okb cq check\`, which
+reads every file. Add --include-unverified to see what the question gets when they're served.
+
+  --include-unverified   also serve rules that haven't been verified, as the server's flag does (by default they and the links to them are held back)
   --json                 print the results as JSON
 `;
 

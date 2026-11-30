@@ -26,7 +26,8 @@ Other commands:
   okb-mcp skills [<ontology-folder>]   list the skills the server can serve
   okb-mcp skills install               install the bundled skills into a skills folder
   okb-mcp skills status                check the installed skills against the bundled ones
-Run one with --help for its options.
+Run one with --help for its options. A folder named check or skills has to be written ./check or ./skills,
+or the word is taken as the command.
 
   --quotes full      show each rule's verbatim source quote and where it came from (default)
   --quotes locator   show only where it came from: document, heading, line, link
