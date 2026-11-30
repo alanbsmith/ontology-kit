@@ -282,3 +282,57 @@ test("find: an abstract category is labelled as one when a class listing include
   assert.match(text, /- class Button \(kind of Control\)|- class Button \(kind of Component\)/);
   assert.doesNotMatch(text, /- class Button \(abstract category/);
 });
+
+test("the overview doesn't say every rule was verified when unverified ones are served", () => {
+  const all = synthetic({ includeUnverified: true });
+  const text = describeOntology(all, "none");
+  assert.doesNotMatch(text, /Each was verified/);
+  assert.match(text, /1 of 4 rules were verified against their source document; the other 3 haven't been/);
+  // Held back by default, everything served is verified.
+  assert.match(describeOntology(synthetic(), "none"), /Each was verified/);
+});
+
+/** Book with a numeric slot and a genre slot, and a Poem subclass that narrows the genre. */
+function numbersAndFacets(): Ontology {
+  const nodes = [
+    { type: "Ontology", id: "ontology", name: "N" },
+    { type: "Class", id: "c.book", name: "Book" },
+    { type: "Class", id: "c.poem", name: "Poem", facetOverrides: { "s.genre": { allowedValues: ["poetry"] } } },
+    { type: "Class", id: "c.sonnet", name: "Sonnet" },
+    { type: "Slot", id: "s.pages", name: "pages", valueType: "Number", cardinality: "single" },
+    { type: "Slot", id: "s.genre", name: "genre", valueType: "Enumerated", cardinality: "single", allowedValues: ["poetry", "prose", "drama"] },
+    { type: "Instance", id: "i.a", name: "Minus", values: { "s.pages": -1 } },
+    { type: "Instance", id: "i.b", name: "One", values: { "s.pages": 1 } },
+    { type: "Instance", id: "i.c", name: "OneAndHalf", values: { "s.pages": 1.5 } },
+    { type: "Instance", id: "i.d", name: "Fifteen", values: { "s.pages": 15 } },
+    { type: "Instance", id: "i.e", name: "Words", values: { "s.genre": "poetry" } },
+  ] as unknown as OkbNode[];
+  const edges: GraphEdge[] = [
+    { from: "c.book", type: "HAS_SLOT", to: "s.pages" },
+    { from: "c.book", type: "HAS_SLOT", to: "s.genre" },
+    { from: "c.poem", type: "IS_A", to: "c.book" },
+    { from: "c.sonnet", type: "IS_A", to: "c.poem" },
+    ...["a", "b", "c", "d", "e"].map((x) => ({ from: `i.${x}`, type: "INSTANCE_OF", to: "c.book" }) as GraphEdge),
+  ];
+  return loadForServing(writeFolder(nodes, edges)).ontology;
+}
+
+test("find where compares numbers as numbers, and text as before", () => {
+  const o = numbersAndFacets();
+  const hits = (w: Record<string, string | number | boolean>) => find(o, { type: "instance", where: w }).split("\n").filter((l) => l.startsWith("- ")).map((l) => /instance (\w+)/.exec(l)![1]);
+  assert.deepEqual(hits({ pages: 1 }), ["One"]);
+  assert.deepEqual(hits({ pages: -1 }), ["Minus"]);
+  assert.deepEqual(hits({ pages: 1.5 }), ["OneAndHalf"]);
+  assert.deepEqual(hits({ pages: "15" }), ["Fifteen"]);
+  assert.deepEqual(hits({ genre: "Poetry" }), ["Words"], "text still ignores case");
+});
+
+test("allows and get use the class's own facets, not only the slot's", () => {
+  const o = numbersAndFacets();
+  const classes = (allows: Record<string, string>) => find(o, { type: "class", allows }).split("\n").filter((l) => l.startsWith("- class")).map((l) => /class (\w+)/.exec(l)![1]);
+  assert.deepEqual(classes({ genre: "prose" }), ["Book"]);
+  assert.deepEqual(classes({ genre: "poetry" }).sort(), ["Book", "Poem", "Sonnet"]);
+  assert.match(get(o, "Book"), /genre: poetry \| prose \| drama/);
+  assert.match(get(o, "Poem"), /genre: poetry \(inherited from Book\)/);
+  assert.match(get(o, "Sonnet"), /genre: poetry \(inherited from Book\)/);
+});

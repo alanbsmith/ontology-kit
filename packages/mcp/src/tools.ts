@@ -3,6 +3,7 @@ import {
   type Ontology, type OkbNode,
 } from "@ontology-kit/reader";
 import { OkbMcpError } from "./errors.ts";
+import { isVerified } from "./serving.ts";
 import {
   ancestors, asStrings, bag, byName, children, citationsFor, classesOf, descendants, describeRule, displayName, instancesOf,
   parents, propertyValues, relationshipSlots, showValues, relationshipsOf, relNames, resolve, resolveRelationship, rulesGoverning, slotsOf, squash,
@@ -194,10 +195,14 @@ export function describeOntology(ont: Ontology, evidence: Evidence = "full", max
   }
   const byModality = new Map<string, number>();
   for (const r of rules) byModality.set(String(r.modality), (byModality.get(String(r.modality)) ?? 0) + 1);
+  // What the rules served are, not what a default would make them: with --include-unverified some haven't been verified.
+  const verified = rules.filter(isVerified).length;
   const provenance = {
     full: "Each cites a verbatim quote from a source document.",
     locator: "Each cites its location in a source document.",
-    none: "Each was verified against its source document.",
+    none: verified === rules.length
+      ? "Each was verified against its source document."
+      : `${verified} of ${rules.length} rules were verified against their source document; the other ${rules.length - verified} haven't been.`,
   }[evidence];
   if (byModality.size) out.push(`Rules: ${[...byModality].map(([m, n]) => `${m} ${n}`).join(", ")}. ${provenance}`);
   out.push("Tools: find (search/filter), get (everything about one thing), traverse (follow relationships), list_rules.");
@@ -245,8 +250,24 @@ function slotFor(ont: Ontology, key: string): OkbNode | undefined {
 function hasValue(ont: Ontology, node: OkbNode, slot: OkbNode, wanted: Wanted): boolean {
   const have = queryTraverse(ont, { from: node.id, slot: slot.id });
   if (wanted === "*") return have.length > 0;
-  const w = squash(String(wanted));
-  return have.some((h) => squash(h.name) === w);
+  return have.some((h) => sameValue(slot, bag(slot).valueType === "Instance" ? h.name : h.value, wanted));
+}
+
+const NUMERIC_TYPES = new Set(["Integer", "Float", "Number"]);
+
+/** Equal values: numbers by value for a numeric slot (so -1 isn't 1 and 1.5 isn't 15), anything else ignoring case and punctuation. */
+function sameValue(slot: OkbNode, have: unknown, wanted: Wanted): boolean {
+  if (NUMERIC_TYPES.has(String(bag(slot).valueType)) && String(have).trim() !== "" && String(wanted).trim() !== "") {
+    const a = Number(have);
+    const b = Number(wanted);
+    if (Number.isFinite(a) && Number.isFinite(b)) return a === b;
+  }
+  return squash(String(have)) === squash(String(wanted));
+}
+
+/** The values a slot allows on this class: the slot's own, narrowed by the class's and its ancestors' `facetOverrides`. */
+function allowedFor(ont: Ontology, classNode: OkbNode, slotId: string): string[] {
+  return (ont.effectiveFacets(slotId, [classNode.id, ...ont.ancestors(classNode.id)]).allowedValues ?? []).map(String);
 }
 
 /** Does the class permit `key` = `wanted`: one of the slot's allowed values, or (with "*") simply have the slot? Only classes have slots. */
@@ -254,7 +275,7 @@ function permits(ont: Ontology, node: OkbNode, slot: OkbNode, wanted: Wanted): b
   if (node.type !== "Class") return false;
   if (!ont.applicableSlots(node.id).includes(slot.id)) return false;
   if (wanted === "*") return true;
-  return asStrings(bag(slot).allowedValues).some((v) => squash(v) === squash(String(wanted)));
+  return allowedFor(ont, node, slot.id).some((v) => sameValue(slot, v, wanted));
 }
 
 /**
@@ -402,7 +423,7 @@ function getClass(ont: Ontology, c: OkbNode, evidence: Evidence): string {
     out.push("", "Properties:");
     for (const { slot, from } of own) {
       const s = bag(slot);
-      const values = asStrings(s.allowedValues);
+      const values = allowedFor(ont, c, slot.id);
       const fixed = props.find((p) => p.slot.id === slot.id);
       out.push(
         `  ${s.name}${values.length ? `: ${values.join(" | ")}` : s.valueType ? ` (${s.valueType})` : ""}` +
