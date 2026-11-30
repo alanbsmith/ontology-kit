@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { z } from "zod";
 import { createServer, type ServerOptions } from "../src/server.ts";
+import { kbSkillNames, loadSkills } from "../src/skills.ts";
+import { listSkills } from "../src/skills-cli.ts";
 import { LUMEN, lumen, okb, tempDir } from "./helpers.ts";
 
 const PKG = path.join(import.meta.dirname, "..");
@@ -173,4 +175,18 @@ test("a file name with a space or a non-ASCII letter is advertised with an encod
   assert.equal(await text("skill://my-skill/my%20notes.md"), "spaced");
   for (const r of mine.resources) assert.ok((await text(r.uri)).length > 0, r.uri);
   await client.close();
+});
+
+test("a skills/ folder that is itself a link is refused, wherever it points", () => {
+  const outside = tempDir("okb-mcp-outside-skills-");
+  mkdirSync(path.join(outside, "elsewhere"));
+  writeFileSync(path.join(outside, "elsewhere", "SKILL.md"), skillMd("elsewhere"));
+  const dir = kbWith({});
+  rmSync(path.join(dir, "skills"), { recursive: true, force: true });
+  symlinkSync(outside, path.join(dir, "skills"), "junction");
+  assert.throws(() => loadSkills({ kb: dir }), /skills.*(symbolic link|link)/i);
+  assert.deepEqual(kbSkillNames(dir), []);
+  const rows = listSkills(dir).filter((r) => r.source === "kb");
+  assert.equal(rows.length, 1);
+  assert.match(rows[0]!.error ?? "", /link/);
 });

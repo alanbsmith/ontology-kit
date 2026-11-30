@@ -118,7 +118,17 @@ export function loadSkill(dir: string): Skill {
   };
 }
 
+/** The KB's `skills/` folder as a link: it could lead anywhere, so it is refused as a skill link inside it is. */
+export function isLinkedSkillsRoot(skillsDir: string): boolean {
+  try {
+    return lstatSync(skillsDir).isSymbolicLink();
+  } catch {
+    return false;
+  }
+}
+
 function loadFolder(skillsDir: string): Skill[] {
+  if (isLinkedSkillsRoot(skillsDir)) throw new OkbMcpError(`${skillsDir} is a symbolic link. The ${KB_SKILLS_FOLDER}/ folder has to be a real folder inside the KB, with the skill folders in it.`);
   if (!existsSync(skillsDir)) return [];
   const names = readdirSync(skillsDir, { withFileTypes: true })
     .filter((e) => !e.name.startsWith("."))
@@ -138,7 +148,7 @@ export const SKILL_SETS = ["none", "bundled", "all"] as const;
 /** The names of the skill folders in `<kbRoot>/skills/`, sorted, without reading or checking them. */
 export function kbSkillNames(kbRoot: string): string[] {
   const dir = path.join(kbRoot, KB_SKILLS_FOLDER);
-  if (!existsSync(dir)) return [];
+  if (!existsSync(dir) || isLinkedSkillsRoot(dir)) return [];
   return readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith(".")).map((e) => e.name).sort();
 }
 

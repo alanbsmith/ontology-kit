@@ -5,7 +5,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { OkbMcpError } from "./errors.ts";
-import { BUNDLED_SKILLS_DIR, KB_SKILLS_FOLDER, loadSkill, type Skill } from "./skills.ts";
+import { BUNDLED_SKILLS_DIR, isLinkedSkillsRoot, KB_SKILLS_FOLDER, loadSkill, type Skill } from "./skills.ts";
 
 const USAGE = `Usage: okb-mcp skills [<ontology-folder>] [--json]
        okb-mcp skills install [--dir <folder>] [--copy] [--force]
@@ -80,7 +80,9 @@ export function listSkills(kb?: string): SkillListing[] {
   }
   if (kb) {
     const dir = path.join(kb, KB_SKILLS_FOLDER);
-    if (existsSync(dir)) {
+    if (isLinkedSkillsRoot(dir)) {
+      out.push({ name: KB_SKILLS_FOLDER, source: "kb", error: `${dir} is a symbolic link. The ${KB_SKILLS_FOLDER}/ folder has to be a real folder inside the KB.` });
+    } else if (existsSync(dir)) {
       for (const e of readdirSync(dir, { withFileTypes: true })) {
         if (e.name.startsWith(".")) continue;
         const where = path.join(dir, e.name);
