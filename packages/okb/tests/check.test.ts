@@ -212,6 +212,31 @@ describe("the workflow template", () => {
     for (const step of wf.jobs.check.steps) if (step.run) assert.equal(step.shell, "bash", `step '${step.name}' needs shell: bash`);
   });
 
+  it("the comment says 'not safe to merge' when the optional MCP step failed, and stays neutral when it isn't there", () => {
+    const step = wf.jobs.check.steps.find((st: { name?: string }) => st.name === "Write the comment");
+    assert.match(step.env.MCP_RESULT, /steps\.mcp\.outcome/);
+    assert.match(text, /^ +# {3}id: mcp$/m, "the commented-out step has an id");
+    const headline = (result: string, mcp: string) => {
+      const dir = mkdtempSync(join(tmpdir(), "okb-comment-"));
+      try {
+        writeFileSync(join(dir, "check.txt"), "ok\n");
+        writeFileSync(join(dir, "diff.md"), "nothing\n");
+        const summary = join(dir, "summary.md");
+        const r = spawnSync("bash", ["-c", step.run], { encoding: "utf8", env: { ...process.env, RUNNER_TEMP: dir, GITHUB_STEP_SUMMARY: summary, RESULT: result, MCP_RESULT: mcp } });
+        assert.equal(r.status, 0, r.stderr);
+        return readFileSync(summary, "utf8");
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    };
+    assert.match(headline("success", ""), /## okb check: safe to merge/);
+    assert.match(headline("success", "success"), /## okb check: safe to merge/);
+    const failed = headline("success", "failure");
+    assert.match(failed, /## okb check: not safe to merge/);
+    assert.match(failed, /through the MCP server failed/);
+    assert.match(headline("failure", ""), /not safe to merge/);
+  });
+
   it("fails the 'Run okb check' step, run the way GitHub runs it, on a planted unverified rule", () => {
     const work = mkdtempSync(join(tmpdir(), "okb-wf-"));
     try {
