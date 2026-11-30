@@ -61,7 +61,7 @@ A source's `localPath` shows in `find` and `get`, and `find` searches it, only w
 
 ## Unverified rules
 
-By default the server serves only verified rules, the same test `okb export` uses: `verification.status` is `SUPPORTED`. It holds back every other rule, each relationship link whose `rule` property points at one, and each quote that only held-back rules cite. Nothing of them is in the data the tools read, so nothing can leak. The server prints how much it held back to standard error when it starts. `--include-unverified` serves them, each marked with its status.
+By default the server serves only verified rules, the same test `okb export` uses: `verification.status` is `SUPPORTED`. It holds back every other rule, each relationship link whose `rule` property points at one, and each quote that only held-back rules cite. Nothing of them is in the data the tools read, so `find`, `get`, `traverse` and `list_rules` can't show them. `read_source` is the exception: it reads the cited documents themselves from disk, so a passage that only a held-back rule cites can still be read through it, if the document is one a source names. The server prints how much it held back to standard error when it starts. `--include-unverified` serves them, each marked with its status.
 
 ## Skills
 

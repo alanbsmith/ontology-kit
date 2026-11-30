@@ -120,7 +120,7 @@ An okb rule cites a verbatim quote from a source document. The `--quotes` option
 
 ## Unverified rules
 
-By default the server holds back every rule that hasn't been verified, the same test [`okb export`](export.md) uses, along with the links those rules justify. It prints how many it held back when it starts. Pass `--include-unverified` to serve them, each marked with its status. Do that to test or review a KB, not to give it to an agent for real use.
+By default the server holds back every rule that hasn't been verified, the same test [`okb export`](export.md) uses, along with the links those rules justify. It prints how many it held back when it starts. Pass `--include-unverified` to serve them, each marked with its status. `read_source`, if you turn it on, reads the cited documents from disk, so it can still show a passage that only a held-back rule cites. Do that to test or review a KB, not to give it to an agent for real use.
 
 ## Let the agent read the sources
 
