@@ -33,15 +33,19 @@ const norm = (s: string) => s.replace(/[`*_]/g, "").replace(/\s+/g, " ").trim().
 function headingsOf(lines: string[]): Heading[] {
   const out: Heading[] = [];
   const stack: { level: number; text: string }[] = [];
-  let fence: string | null = null;
+  // The fence that is open: its character and length. Only a fence of the same character, at least as long and
+  // followed by nothing but spaces, closes it, so a three-backtick example inside a four-backtick block stays inside.
+  let fence: { char: string; length: number } | null = null;
   lines.forEach((raw, i) => {
-    const fenceMark = /^\s*(```+|~~~+)/.exec(raw)?.[1];
-    if (fenceMark) {
-      if (fence === null) fence = fenceMark[0]!;
-      else if (fenceMark[0] === fence) fence = null;
+    if (fence === null) {
+      const open = /^\s*(`{3,}|~{3,})/.exec(raw)?.[1];
+      if (open) fence = { char: open[0]!, length: open.length };
+      if (open) return;
+    } else {
+      const close = /^\s*(`{3,}|~{3,})\s*$/.exec(raw)?.[1];
+      if (close && close[0] === fence.char && close.length >= fence.length) fence = null;
       return;
     }
-    if (fence !== null) return;
     const m = /^(#{1,6})\s+(.+?)\s*#*\s*$/.exec(raw);
     if (!m) return;
     const level = m[1]!.length;
@@ -116,8 +120,19 @@ export function readSource(ont: Ontology, root: string, args: ReadSourceArgs, ma
   const total = all.length;
 
   const heads = headingsOf(all);
-  const outline = () =>
-    heads.map((h) => `${"  ".repeat(Math.max(0, h.level - 1))}${h.text} (line ${h.line})`).join("\n");
+  // An outline stays within the same character budget as a passage, so a document with thousands of headings can't flood the reply.
+  const outline = () => {
+    const rows = heads.map((h) => `${"  ".repeat(Math.max(0, h.level - 1))}${h.text} (line ${h.line})`);
+    let used = 0;
+    let keep = 0;
+    for (const row of rows) {
+      if (used + row.length + 1 > maxChars && keep > 0) break;
+      used += row.length + 1;
+      keep++;
+    }
+    const cut = rows.slice(0, keep).map((r) => (r.length > maxChars ? `${r.slice(0, maxChars)}…` : r));
+    return [...cut, ...(keep < rows.length ? [`… ${rows.length - keep} more headings; read by lines to see the rest.`] : [])].join("\n");
+  };
 
   let start: number;
   let end: number;
@@ -149,7 +164,14 @@ export function readSource(ont: Ontology, root: string, args: ReadSourceArgs, ma
   let shownEnd = start + body.length - 1;
   let text = body.join("\n");
   let note = "";
-  if (text.length > maxChars) {
+  if (body.length > 0 && body[0]!.length > maxChars) {
+    // The first line alone is over the budget: show a fragment of it, and continue after it (the rest of the line can't be reached).
+    const first = start;
+    body = [body[0]!.slice(0, maxChars)];
+    text = body[0]!;
+    shownEnd = first;
+    note = `\n\n[Line ${first} has ${all[first - 1]!.length} characters; showed the first ${maxChars}.${end > first ? ` Call again with lines="${first + 1}-${end}" to continue after it.` : ""}]`;
+  } else if (text.length > maxChars) {
     let used = 0;
     let keep = 0;
     for (const line of body) {

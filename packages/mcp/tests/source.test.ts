@@ -242,6 +242,43 @@ test("a directory or an unreadable file is reported as unavailable, without a sy
   }
 });
 
+test("a fence closes only with the same character, at least as long, and nothing after it", () => {
+  const root = mkdtempSync(path.join(tmpdir(), "okb-mcp-fence-"));
+  try {
+    const doc = ["# Top", "", "````md", "```ts", "# not a heading", "```", "## also not a heading", "````", "", "## Real", "", "text", "", "~~~", "```", "# still inside", "~~~", "", "## After tilde"].join("\n");
+    writeFileSync(path.join(root, "f.md"), doc);
+    const ont = Ontology.fromData([{ type: "Ontology", id: "ontology", name: "T" }, { type: "Source", id: "src.f", title: "F", localPath: "f.md" }] as unknown as OkbNode[], []);
+    const out = readSource(ont, root, { source: "F" });
+    assert.match(out, /Top \(line 1\)\n {2}Real \(line 10\)\n {2}After tilde \(line 19\)\n/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("one huge line is cut to the budget with a note, and an outline has a budget too", () => {
+  const root = mkdtempSync(path.join(tmpdir(), "okb-mcp-huge-"));
+  try {
+    writeFileSync(path.join(root, "big.md"), ["# Big", "x".repeat(5000), "after"].join("\n"));
+    writeFileSync(path.join(root, "many.md"), Array.from({ length: 500 }, (_, i) => `## Heading number ${i}`).join("\n"));
+    const ont = Ontology.fromData(
+      [{ type: "Ontology", id: "ontology", name: "T" }, { type: "Source", id: "src.big", title: "Big", localPath: "big.md" }, { type: "Source", id: "src.many", title: "Many", localPath: "many.md" }] as unknown as OkbNode[],
+      [],
+    );
+    const out = readSource(ont, root, { source: "Big", lines: "2-3" }, 200);
+    assert.ok(out.length < 600, `${out.length} characters`);
+    assert.match(out, /lines 2-2:/);
+    assert.match(out, /Line 2 has 5000 characters; showed the first 200\. Call again with lines="3-3" to continue after it\./);
+    const last = readSource(ont, root, { source: "Big", lines: "2-2" }, 200);
+    assert.doesNotMatch(last, /continue after it/);
+    const outline = readSource(ont, root, { source: "Many" }, 1000);
+    assert.ok(outline.length < 1600, `${outline.length} characters`);
+    assert.match(outline, /… \d+ more headings/);
+    assert.throws(() => readSource(ont, root, { source: "Many", heading: "Nope" }, 1000), (e) => e instanceof OkbMcpError && e.message.length < 1600);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("reads the Lumen fixture's documents", () => {
   const lumen = loadForServing(LUMEN).ontology;
   const text = readSource(lumen, LUMEN, { source: "Button", heading: "Accessibility" });
