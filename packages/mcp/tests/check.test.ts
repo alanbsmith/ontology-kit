@@ -160,3 +160,22 @@ test("a property value with a comma in it is one answer, and a list of values is
   assert.deepEqual(rs.map((r) => r.status), ["pass", "pass"], rs.map(describeResult).join("\n"));
   assert.deepEqual(rs[0]!.actual, ["ACME, Inc."]);
 });
+
+test("a value that looks like inheritance metadata, or has a line break, is read whole", async () => {
+  const { nodes, edges } = syntheticData();
+  const rec = (id: string) => nodes.find((n) => n.id === id) as unknown as Record<string, unknown>;
+  rec("i.tides")!.values = { "s.genre": "message (from Ann)", "s.note": "first line\nsecond line" };
+  nodes.push(
+    ...([
+      { type: "Slot", id: "s.note", name: "note", valueType: "String", cardinality: "single" },
+      { type: "CompetencyQuestion", id: "cq.1", text: "genre?", createdAt: "2026-01-01T00:00:00Z", answer: { query: { traverse: { from: "Tides", slot: "genre" } }, expect: ["message (from Ann)"] } },
+      { type: "CompetencyQuestion", id: "cq.2", text: "note?", createdAt: "2026-01-01T00:00:01Z", answer: { query: { traverse: { from: "Tides", slot: "note" } }, expect: ["first line\nsecond line"] } },
+      // A wrong expectation that only matches the damaged reading must fail.
+      { type: "CompetencyQuestion", id: "cq.3", text: "genre, damaged?", createdAt: "2026-01-01T00:00:02Z", answer: { query: { traverse: { from: "Tides", slot: "genre" } }, expect: ["message"] } },
+      { type: "CompetencyQuestion", id: "cq.4", text: "note, first line only?", createdAt: "2026-01-01T00:00:03Z", answer: { query: { traverse: { from: "Tides", slot: "note" } }, expect: ["first line"] } },
+    ] as unknown as OkbNode[]),
+  );
+  edges.push({ from: "c.book", type: "HAS_SLOT", to: "s.genre" }, { from: "c.book", type: "HAS_SLOT", to: "s.note" });
+  const rs = await results(writeFolder(nodes, edges));
+  assert.deepEqual(rs.map((r) => r.status), ["pass", "pass", "fail", "fail"], rs.map(describeResult).join("\n"));
+});
