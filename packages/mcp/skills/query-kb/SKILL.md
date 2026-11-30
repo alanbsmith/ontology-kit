@@ -5,7 +5,7 @@ description: Answer questions from an okb knowledge base that an okb-mcp server 
 
 # Query a KB
 
-**Version 0.2.0.** It matches the `@ontology-kit/mcp` version it ships with.
+**Version 0.3.0.** It matches the `@ontology-kit/mcp` version it ships with.
 
 Answer questions from a knowledge base served by `okb-mcp`. The KB is the only source. Say what it says, show where it says it, and say plainly when it says nothing. The server only reads: nothing here changes the KB. To build or fix one, use the ontology skills that ship with okb.
 
