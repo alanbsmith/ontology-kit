@@ -18,7 +18,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { checkQuery, OkbError, type CompetencyQuestionNode, type Ontology } from "@ontology-kit/reader";
 import { OkbMcpError } from "./errors.ts";
-import { classesOf, displayName, relNames, resolve, splitValues, resolveRelationship, squash } from "./graph.ts";
+import { classesOf, displayName, relNames, resolve, readValues, splitValues, resolveRelationship, squash } from "./graph.ts";
 import { createServer } from "./server.ts";
 
 export type MatchMode = "exact" | "includes";
@@ -195,8 +195,9 @@ async function viaGetProperty(ont: Ontology, call: CallTool, q: { from: string |
     if (line === undefined) continue;
     let value: string | undefined;
     if (isClass) {
-      const fixed = /, always (.*?)(?: \(inherited from [^)]*\))?(?: — .*)?$/.exec(line);
-      value = fixed?.[1];
+      // After ", always" come the values, then an optional "(inherited from X)" and a " — description", neither inside a quoted value.
+      const at = line.indexOf(", always ");
+      if (at !== -1) names.push(...readValues(line.slice(at + ", always ".length), [" (inherited from ", " — "]).values);
     } else {
       value = /^[^:]*: (.*?)(?: \(from [^)]*\))?$/.exec(line)?.[1];
     }

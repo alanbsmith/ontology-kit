@@ -254,7 +254,7 @@ export function resolveRelationship(ont: Ontology, ref: string): { slot: OkbNode
 // Property values as text -----------------------------------------------
 
 /** Text that `splitValues` or the `get` tool's own annotations (`(from X)`, `(inherited from X)`) would misread, so it is written as a JSON string. */
-const NEEDS_QUOTES = /, |^"|[\r\n]| \((?:from|inherited from) [^)]*\)$/;
+const NEEDS_QUOTES = /, |^"|[\r\n]| — | \((?:from|inherited from) [^)]*\)$/;
 
 /** One value of a property as the `get` tool prints it. Text that would read as a list, a quote, a second line or an annotation is written as a JSON string, so ordinary values keep their plain form. */
 function valueText(v: unknown): string {
@@ -268,27 +268,38 @@ export function showValues(value: unknown): string {
   return (Array.isArray(value) ? value : [value]).map(valueText).join(", ");
 }
 
-/** The values in `text` as `showValues` wrote them: split on ", " outside quoted strings. */
-export function splitValues(text: string): string[] {
-  const out: string[] = [];
+/**
+ * Reads the values `showValues` wrote from the start of `text`: split on ", " outside quoted strings. An unquoted value
+ * also ends at any of `stops` (text that follows the values on the line, such as an annotation or a description), and
+ * a quoted one may be followed by one. Returns the values and what is left after them.
+ */
+export function readValues(text: string, stops: readonly string[] = []): { values: string[]; rest: string } {
+  const values: string[] = [];
+  const after = [", ", ...stops].map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+  const quotedAt = new RegExp(`^"(?:[^"\\\\]|\\\\.)*"(?=${after}|$)`);
   let i = 0;
   while (i <= text.length) {
-    const quoted = /^"(?:[^"\\]|\\.)*"(?=, |$)/.exec(text.slice(i))?.[0];
+    const quoted = quotedAt.exec(text.slice(i))?.[0];
     let token: string;
     if (quoted !== undefined) {
       token = JSON.parse(quoted) as string;
       i += quoted.length;
     } else {
-      const next = text.indexOf(", ", i);
-      const end = next === -1 ? text.length : next;
+      const ends = [", ", ...stops].map((x) => text.indexOf(x, i)).filter((x) => x !== -1);
+      const end = ends.length ? Math.min(...ends) : text.length;
       token = text.slice(i, end);
       i = end;
     }
-    out.push(token);
-    if (i >= text.length) break;
+    values.push(token);
+    if (!text.startsWith(", ", i)) break;
     i += 2; // the ", "
   }
-  return out;
+  return { values, rest: text.slice(i) };
+}
+
+/** The values in `text` as `showValues` wrote them: split on ", " outside quoted strings. */
+export function splitValues(text: string): string[] {
+  return readValues(text).values;
 }
 
 // Rules and provenance --------------------------------------------------
