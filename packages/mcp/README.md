@@ -25,7 +25,7 @@ The folder is the one that holds `okb.json`, `nodes.jsonl` and `edges.jsonl`. Th
 | `--quotes full\|locator\|none`                          | How much of each rule's evidence the agent sees (see below). Default `full`.                    |
 | `--include-unverified`                                  | Also serve rules that haven't been verified (see below).                                        |
 | `--read-source`                                         | Also serve `read_source`, which returns the text of a cited document. Needs `--quotes full`.    |
-| `--no-skills`                                           | Don't serve skills (see below). For comparing an agent with and without them.                   |
+| `--skills none\|bundled\|all`                           | Which skills to serve (see below). Default `bundled`.                                           |
 | `--snapshot-id <id>` and `--snapshot-version <version>` | Report which data this server serves, as a resource the agent never sees. Give both or neither. |
 
 ## Tools
@@ -67,9 +67,17 @@ By default the server serves only verified rules, the same test `okb export` use
 
 The server serves skills through the [MCP skills extension](https://modelcontextprotocol.io/extensions/skills/overview) (SEP-2640): it declares `io.modelcontextprotocol/skills` in its capabilities, answers `skills/list` and `skills/get`, and serves each file with `resources/read` at `skill://<name>/<path>`. Each skill's manifest lists every file with its SHA-256 digest and size, computed from the file's bytes, so they're the same on every start until a file changes.
 
-It serves the bundled `query-kb` skill and every skill folder in `<ontology-folder>/skills/` (the layout is in [the file format](../../docs/FORMAT.md#skills-the-kb-ships)). At startup it checks each one: `SKILL.md` needs frontmatter whose `name` matches the folder and a `description`, `SKILL.md` is at most 100,000 bytes, and a skill has at most 512 files and 16 MiB. A skill that breaks a rule stops the server with a message naming it.
+`--skills` picks the set:
 
-`--no-skills` serves none: the server then declares no skills capability. From code, `createServer(ontology, { skills: false })` does the same; the default serves `query-kb`, and `skills: { root }` (the `root` that `loadForServing` returns) adds the KB's own.
+| Set       | Serves                                                                                                                                                   |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `none`    | No skills. The server declares no skills capability. For comparing an agent with and without them.                                                       |
+| `bundled` | The skills this package ships, today `query-kb`. The default.                                                                                            |
+| `all`     | The bundled skills and every skill folder in `<ontology-folder>/skills/` (the layout is in [the file format](../../docs/FORMAT.md#skills-the-kb-ships)). |
+
+A KB's own skills are instructions its author wrote and the agent follows, so serving them is a choice you make: use `--skills all` only for a KB you trust. With `all` the server prints one line to standard error naming the KB's skills; with the default it prints one line saying how many the KB has that aren't served, and nothing if it has none. At startup the server checks each skill it serves: `SKILL.md` needs frontmatter whose `name` matches the folder and a `description`, `SKILL.md` is at most 100,000 bytes, and a skill has at most 512 files and 16 MiB. A skill that breaks a rule stops the server with a message naming it. A KB skill that isn't served isn't read, so it can't stop a `none` or `bundled` server. An unknown set fails with the list of valid ones.
+
+From code, `createServer(ontology, { skills })` takes `"none"`, `"bundled"` (the default) or `{ kb }`, which serves the bundled skills and the KB's own from `<kb>/skills/`, where `kb` is the `root` that `loadForServing` returns.
 
 The extension is new and the SDK this package builds on (`@modelcontextprotocol/sdk` 1.x) doesn't implement it yet. The server adds the methods itself on the protocol the SDK speaks, in the result shapes the extension defines, so a host that has the extension finds them after the usual `initialize`. Hosts that follow the extension's newer, stateless protocol revision (`server/discover`) need an SDK that speaks it.
 
@@ -96,7 +104,7 @@ console.error(`holding back ${held.rules} rules and ${held.links} links`);
 
 const server = createServer(ontology, {
   evidence: "locator", // "full" (default), "locator" or "none"
-  // skills: { root }, // also serve the KB's own skills from <root>/skills/; `false` serves none
+  // skills: { kb: root }, // also serve the KB's own skills from <root>/skills/ (trusted KBs only); "none" serves none; default "bundled"
   // readSource: { root }, // also serve read_source, reading documents from the ontology folder (needs evidence "full")
   snapshot: { id: "lumen-demo", version: "2026-01-01" }, // served at SNAPSHOT_URI, never as a tool
 });

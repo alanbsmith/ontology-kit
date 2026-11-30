@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// Usage: node src/cli.ts <ontology-folder> [--quotes full|locator|none] [--include-unverified] [--read-source] [--no-skills]
+// Usage: node src/cli.ts <ontology-folder> [--quotes full|locator|none] [--include-unverified] [--read-source] [--skills none|bundled|all]
 //        [--snapshot-id <id> --snapshot-version <version>]
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { OkbMcpError } from "./errors.ts";
+import { kbSkillNames, SKILL_SETS } from "./skills.ts";
 import { loadForServing } from "./serving.ts";
 import { createServer } from "./server.ts";
 import { EVIDENCE_MODES, type Evidence } from "./tools.ts";
@@ -12,7 +13,7 @@ import { EVIDENCE_MODES, type Evidence } from "./tools.ts";
 // `okb-mcp check <folder>` asks the competency questions through the tools instead of starting the server.
 if (process.argv[2] === "check") process.exit(await (await import("./check-cli.ts")).main(process.argv.slice(3)));
 
-const USAGE = `Usage: okb-mcp <ontology-folder> [--quotes full|locator|none] [--include-unverified] [--read-source] [--no-skills]
+const USAGE = `Usage: okb-mcp <ontology-folder> [--quotes full|locator|none] [--include-unverified] [--read-source] [--skills none|bundled|all]
                       [--snapshot-id <id> --snapshot-version <version>]
 
 Serves an okb ontology (the folder with okb.json, nodes.jsonl and edges.jsonl) over MCP on stdio.
@@ -30,9 +31,12 @@ Serves an okb ontology (the folder with okb.json, nodes.jsonl and edges.jsonl) o
                          because it gives the agent the documents as well as the structure.
                          Works only with --quotes full, since the documents contain the quotes.
 
-  --no-skills            don't serve skills. By default the server serves its bundled query-kb
-                         skill and the skills in the KB's skills/ folder through the MCP skills
-                         extension. Turn them off to compare an agent with and without them.
+  --skills none      serve no skills
+  --skills bundled   serve the skills this package ships, today query-kb, through the MCP
+                     skills extension (default)
+  --skills all       also serve the skills in the KB's skills/ folder. They're instructions
+                     the KB's author wrote and the agent follows, so use \`all\` only for a KB
+                     you trust.
 
   --snapshot-id <id> --snapshot-version <version>
                          report which data this is as the eval-kit://snapshot resource, JSON
@@ -53,7 +57,7 @@ const { positionals, values } = (() => {
         quotes: { type: "string" },
         "include-unverified": { type: "boolean" },
         "read-source": { type: "boolean" },
-        "no-skills": { type: "boolean" },
+        skills: { type: "string" },
         "snapshot-id": { type: "string" },
         "snapshot-version": { type: "string" },
         help: { type: "boolean", short: "h" },
@@ -77,6 +81,11 @@ if (!(EVIDENCE_MODES as readonly string[]).includes(quotes)) {
 
 if (values["read-source"] && quotes !== "full") {
   fail(`--read-source can't be combined with --quotes ${quotes}: read_source returns the documents' own text, quotes included. Use --quotes full, or leave --read-source off.`);
+}
+
+const skillSet = values.skills ?? "bundled";
+if (!(SKILL_SETS as readonly string[]).includes(skillSet)) {
+  fail(`--skills must be one of ${SKILL_SETS.join(", ")}, not "${skillSet}".`);
 }
 
 const snapshotId = values["snapshot-id"];
@@ -106,9 +115,16 @@ try {
     evidence: quotes as Evidence,
     readSource: values["read-source"] ? { root } : undefined,
     snapshot,
-    skills: values["no-skills"] ? false : { root },
+    skills: skillSet === "all" ? { kb: root } : (skillSet as "none" | "bundled"),
   });
 } catch (err) {
   fail(err instanceof OkbMcpError ? err.message : String(err));
+}
+// Also stderr: which author-written instructions go out, or how many are held back.
+const kbSkills = skillSet === "none" ? [] : kbSkillNames(root);
+if (skillSet === "all" && kbSkills.length > 0) {
+  console.error(`okb-mcp: serving ${kbSkills.length} skill${kbSkills.length === 1 ? "" : "s"} from the KB's skills/ folder: ${kbSkills.join(", ")}.`);
+} else if (skillSet === "bundled" && kbSkills.length > 0) {
+  console.error(`okb-mcp: the KB has ${kbSkills.length} skill${kbSkills.length === 1 ? "" : "s"} in skills/ that aren't served. Use --skills all to serve ${kbSkills.length === 1 ? "it" : "them"}.`);
 }
 await server.connect(new StdioServerTransport());

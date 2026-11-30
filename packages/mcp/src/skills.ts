@@ -129,10 +129,24 @@ function loadFolder(skillsDir: string): Skill[] {
   return names.map((n) => loadSkill(path.join(skillsDir, n)));
 }
 
-/** The skills to serve: the bundled ones, then those in `<kbRoot>/skills/`. Throws `OkbMcpError` if one is invalid or two share a name. */
-export function loadSkills(kbRoot?: string): Skill[] {
+/** The skill sets the CLI offers, as `--skills` values. */
+export const SKILL_SETS = ["none", "bundled", "all"] as const;
+
+/** The names of the skill folders in `<kbRoot>/skills/`, sorted, without reading or checking them. */
+export function kbSkillNames(kbRoot: string): string[] {
+  const dir = path.join(kbRoot, KB_SKILLS_FOLDER);
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith(".")).map((e) => e.name).sort();
+}
+
+/**
+ * The skills to serve: the ones this package bundles, plus, for `{ kb }`, those in `<kb>/skills/`. Only the sets
+ * asked for are read, so a broken KB skill can't stop a server that doesn't serve them. Throws `OkbMcpError` if
+ * a skill that is read is invalid or two share a name.
+ */
+export function loadSkills(set: "bundled" | { kb: string } = "bundled"): Skill[] {
   const bundled = loadFolder(fileURLToPath(BUNDLED));
-  const own = kbRoot ? loadFolder(path.join(kbRoot, KB_SKILLS_FOLDER)) : [];
+  const own = typeof set === "object" ? loadFolder(path.join(set.kb, KB_SKILLS_FOLDER)) : [];
   const seen = new Set(bundled.map((s) => s.name));
   for (const s of own) {
     if (seen.has(s.name)) throw new OkbMcpError(`The KB's skill "${s.name}" has the name of a skill the server bundles. Rename its folder and \`name\`.`);

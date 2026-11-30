@@ -35,8 +35,8 @@ function kbWith(files: Record<string, string>): string {
 }
 const skillMd = (name: string, extra = "") => `---\nname: ${name}\ndescription: A test skill that is long enough to be a real description.\n${extra}---\n\n# Body\n`;
 
-test("skills/list serves the bundled skill and the KB's own, with a manifest of every file", async () => {
-  const { client, list } = await connect({ skills: { root: LUMEN } });
+test("skills: { kb } serves the bundled skill and the KB's own, with a manifest of every file", async () => {
+  const { client, list } = await connect({ skills: { kb: LUMEN } });
   assert.ok(client.getServerCapabilities()?.extensions?.["io.modelcontextprotocol/skills"]);
   const { skills } = await list();
   assert.deepEqual(skills.map((s) => s.frontmatter.name), ["choosing-a-component", "query-kb"]);
@@ -47,7 +47,7 @@ test("skills/list serves the bundled skill and the KB's own, with a manifest of 
 });
 
 test("skills/get returns one skill, and an unknown URI is invalid params", async () => {
-  const { client } = await connect({ skills: { root: LUMEN } });
+  const { client } = await connect({ skills: { kb: LUMEN } });
   const got = GetResult.parse(await client.request({ method: "skills/get", params: { uri: "skill://query-kb/SKILL.md" } }, GetResult));
   assert.equal(got.skill.uri, "skill://query-kb/SKILL.md");
   await assert.rejects(client.request({ method: "skills/get", params: { uri: "skill://nope/SKILL.md" } }, GetResult), /-32602|No skill/);
@@ -55,7 +55,7 @@ test("skills/get returns one skill, and an unknown URI is invalid params", async
 });
 
 test("resources/read returns the file, and every digest and size match the file's bytes", async () => {
-  const { client, list } = await connect({ skills: { root: LUMEN } });
+  const { client, list } = await connect({ skills: { kb: LUMEN } });
   for (const skill of (await list()).skills) {
     for (const r of skill.resources) {
       const { contents } = await client.readResource({ uri: r.uri });
@@ -75,28 +75,31 @@ test("resources/read returns the file, and every digest and size match the file'
 });
 
 test("listings are identical across two server starts", async () => {
-  const one = await connect({ skills: { root: LUMEN } });
-  const two = await connect({ skills: { root: LUMEN } });
+  const one = await connect({ skills: { kb: LUMEN } });
+  const two = await connect({ skills: { kb: LUMEN } });
   assert.deepEqual(await one.list(), await two.list());
   await one.client.close();
   await two.client.close();
 });
 
-test("by default only the bundled skill is served", async () => {
-  const { client, list } = await connect({});
-  assert.deepEqual((await list()).skills.map((s) => s.frontmatter.name), ["query-kb"]);
-  await client.close();
+test("by default, and with \"bundled\", only the bundled skill is served, even when the KB has skills of its own", async () => {
+  for (const options of [{}, { skills: "bundled" as const }]) {
+    const { client, list } = await connect(options);
+    assert.deepEqual((await list()).skills.map((s) => s.frontmatter.name), ["query-kb"]);
+    await assert.rejects(client.readResource({ uri: "skill://choosing-a-component/SKILL.md" }), /No skill file|-32602/);
+    await client.close();
+  }
 });
 
-test("skills: false advertises no skills capability and answers no skills request", async () => {
-  const { client } = await connect({ skills: false });
+test("skills: \"none\" advertises no skills capability and answers no skills request", async () => {
+  const { client } = await connect({ skills: "none" });
   assert.equal(client.getServerCapabilities()?.extensions?.["io.modelcontextprotocol/skills"], undefined);
   await assert.rejects(client.request({ method: "skills/list", params: {} }, ListResult), /Method not found|-32601/);
   await client.close();
 });
 
 test("an invalid skill stops the server at startup, with the folder and the problem", () => {
-  const start = (files: Record<string, string>) => () => createServer(lumen(), { skills: { root: kbWith(files) } });
+  const start = (files: Record<string, string>) => () => createServer(lumen(), { skills: { kb: kbWith(files) } });
   const bad = (re: RegExp) => ({ name: "OkbMcpError", message: re });
   assert.throws(start({ "wrong-name/SKILL.md": skillMd("other-name") }), bad(/"other-name", but its folder is "wrong-name"/));
   assert.throws(start({ "no-file/notes.md": "x" }), bad(/no-file has no SKILL\.md/));
@@ -107,28 +110,53 @@ test("an invalid skill stops the server at startup, with the folder and the prob
   assert.throws(start({ "query-kb/SKILL.md": skillMd("query-kb") }), bad(/name of a skill the server bundles/));
 });
 
+test("a broken KB skill doesn't stop a server that doesn't serve the KB's skills", () => {
+  const kb = kbWith({ "wrong-name/SKILL.md": skillMd("other") });
+  for (const skills of ["bundled", "none"] as const) assert.doesNotThrow(() => createServer(lumen(), { skills }));
+  assert.doesNotThrow(() => createServer(lumen(), {}));
+  assert.throws(() => createServer(lumen(), { skills: { kb } }), /"other", but its folder is "wrong-name"/);
+});
+
 test("a KB's skills folder doesn't bother okb validate", () => {
   const dir = kbWith({});
   okb(dir, "validate"); // throws if okb fails
   okb(dir, "check");
 });
 
-test("the CLI serves skills by default, --no-skills serves none, and a bad skill exits with its message", async () => {
+test("the CLI's --skills sets, the startup lines, and a bad skill that only stops `all`", async () => {
   const { StdioClientTransport } = await import("@modelcontextprotocol/sdk/client/stdio.js");
   const { spawnSync } = await import("node:child_process");
   const cli = path.join(PKG, "src", "cli.ts");
-  for (const [flags, expected] of [[[], true], [["--no-skills"], false]] as const) {
+  const cases = [
+    { flags: [], names: ["query-kb"], err: /the KB has 1 skill in skills\/ that aren't served\. Use --skills all/ },
+    { flags: ["--skills", "bundled"], names: ["query-kb"], err: /aren't served/ },
+    { flags: ["--skills", "all"], names: ["choosing-a-component", "query-kb"], err: /serving 1 skill from the KB's skills\/ folder: choosing-a-component\./ },
+    { flags: ["--skills", "none"], names: undefined, err: /^(?!.*skill)/s },
+  ];
+  for (const { flags, names, err } of cases) {
     const client = new Client({ name: "cli-test", version: "0" });
-    await client.connect(new StdioClientTransport({ command: process.execPath, args: [cli, LUMEN, ...flags], cwd: PKG }));
+    const transport = new StdioClientTransport({ command: process.execPath, args: [cli, LUMEN, ...flags], cwd: PKG, stderr: "pipe" });
+    let stderr = "";
+    await client.connect(transport);
+    transport.stderr?.on("data", (d) => (stderr += d));
     try {
-      assert.equal(client.getServerCapabilities()?.extensions?.["io.modelcontextprotocol/skills"] !== undefined, expected);
-      if (expected) assert.equal((await client.request({ method: "skills/list", params: {} }, ListResult)).skills.length, 2);
+      const caps = client.getServerCapabilities()?.extensions?.["io.modelcontextprotocol/skills"];
+      assert.equal(caps !== undefined, names !== undefined, flags.join(" "));
+      if (names) assert.deepEqual((await client.request({ method: "skills/list", params: {} }, ListResult)).skills.map((s) => s.frontmatter.name), names, flags.join(" "));
+      await new Promise((r) => setTimeout(r, 100));
+      assert.match(stderr, err, flags.join(" "));
     } finally {
       await client.close();
     }
   }
-  const r = spawnSync(process.execPath, [cli, kbWith({ "wrong-name/SKILL.md": skillMd("other") })], { encoding: "utf8", input: "", timeout: 10_000 });
-  assert.equal(r.status, 2);
-  assert.match(r.stderr, /"other", but its folder is "wrong-name"/);
-  assert.equal(spawnSync(process.execPath, [cli, kbWith({ "wrong-name/SKILL.md": skillMd("other") }), "--no-skills"], { encoding: "utf8", input: "", timeout: 10_000 }).status, 0);
+  const run = (...flags: string[]) => spawnSync(process.execPath, [cli, kbWith({ "wrong-name/SKILL.md": skillMd("other") }), ...flags], { encoding: "utf8", input: "", timeout: 10_000 });
+  const all = run("--skills", "all");
+  assert.equal(all.status, 2);
+  assert.match(all.stderr, /"other", but its folder is "wrong-name"/);
+  assert.equal(run().status, 0);
+  assert.equal(run("--skills", "none").status, 0);
+  const unknown = run("--skills", "everything");
+  assert.equal(unknown.status, 2);
+  assert.match(unknown.stderr, /--skills must be one of none, bundled, all, not "everything"/);
+  assert.equal(run("--no-skills").status, 2); // gone: parseArgs rejects the unknown flag
 });

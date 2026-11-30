@@ -363,7 +363,7 @@ Where it differs from the Canvas KB's manifest: the Canvas KB keeps `manifest.js
 
 ## Skills the KB ships
 
-A KB folder may hold a `skills/` folder with skills the KB's own authors wrote, such as "choosing a component" in a design-system KB. okb itself never reads it: the three graph files are the KB, and `okb validate` and `okb check` ignore `skills/`. The MCP server (`okb-mcp`, see [Serve your KB to an agent](build/serve.md)) serves what is in it to a host that supports the [MCP skills extension](https://modelcontextprotocol.io/extensions/skills/overview).
+A KB folder may hold a `skills/` folder with skills the KB's own authors wrote, such as "choosing a component" in a design-system KB. okb itself never reads it: the three graph files are the KB, and `okb validate` and `okb check` ignore `skills/`. The MCP server (`okb-mcp`, see [Serve your KB to an agent](build/serve.md)) serves what is in it, when started with `--skills all` (the default serves only its bundled skills, because a KB's skills are instructions its author wrote), to a host that supports the [MCP skills extension](https://modelcontextprotocol.io/extensions/skills/overview).
 
 ```text
 skills/
@@ -377,7 +377,7 @@ skills/
 - **Limits.** `SKILL.md` is at most 100,000 bytes. A skill has at most 512 files and 16 MiB in all, and can't contain symbolic links. A skill can't take the name of a skill the server bundles, such as `query-kb`.
 - **Name the tools directly.** The extension doesn't say how a skill refers to the server's tools, so write their names (`find`, `get`, `list_rules`) in the text.
 
-The server checks every skill when it starts and stops with a message that names the folder if one breaks a rule. `okb release` doesn't copy `skills/` into a release, so a skill is served as it is in the folder.
+The server checks every skill it serves when it starts and stops with a message that names the folder if one breaks a rule. `okb release` doesn't copy `skills/` into a release, so a skill is served as it is in the folder.
 
 ## Exporting to a graph database
 

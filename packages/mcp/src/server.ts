@@ -23,11 +23,12 @@ export interface ServerOptions {
    */
   snapshot?: Snapshot;
   /**
-   * Serve skills through the MCP skills extension: the bundled `query-kb` skill and the skill folders in
-   * `<root>/skills/`, where `root` is the ontology folder (`loadForServing` returns it). `false` serves none and
-   * the server advertises no skills capability. Default: the bundled skill only; pass `{ root }` for the KB's own.
+   * Which skills to serve through the MCP skills extension. `"bundled"` serves the skills this package ships
+   * (`query-kb`). `{ kb }` serves those plus the skill folders in `<kb>/skills/`, where `kb` is the ontology
+   * folder (`loadForServing` returns it as `root`); those are instructions the KB's author wrote, so pass it only
+   * for a KB you trust. `"none"` serves no skills and the server advertises no skills capability. Default: `"bundled"`.
    */
-  skills?: false | { root?: string };
+  skills?: "none" | "bundled" | { kb: string };
 }
 
 export interface Snapshot {
@@ -72,7 +73,7 @@ function evidenceWording(evidence: Evidence) {
  * Builds the server for an ontology. The ontology is served as given: to hold back rules that aren't
  * verified, load it with `loadForServing`.
  */
-export function createServer(ont: Ontology, { evidence = "full", readSource: readSourceOptions, snapshot, skills }: ServerOptions = {}): McpServer {
+export function createServer(ont: Ontology, { evidence = "full", readSource: readSourceOptions, snapshot, skills = "bundled" }: ServerOptions = {}): McpServer {
   const withReadSource = readSourceOptions !== undefined;
   if (withReadSource && !readSourceOptions.root) throw new OkbMcpError("read_source needs the ontology folder: pass `readSource: { root }`, where root is what loadForServing returns.");
   if (withReadSource && evidence !== "full") {
@@ -198,7 +199,7 @@ export function createServer(ont: Ontology, { evidence = "full", readSource: rea
     );
   }
 
-  if (skills !== false) serveSkills(server, loadSkills(skills?.root));
+  if (skills !== "none") serveSkills(server, loadSkills(skills));
 
   return server;
 }
