@@ -39,7 +39,7 @@ Package releases come first, newest first, in the [Keep a Changelog](https://kee
 
   `okb skills install` and `okb-mcp skills install` now ask before replacing a skill folder that is older, edited or not theirs. They list the files that differ and keep the replaced folder in a backup folder next to the skills folder. Without a terminal they refuse unless you pass `--force`. Before, `okb skills install` replaced an older copy without asking. The skills that offer the command now tell an agent to show the user what it found and to use `--force` only after they agree (meta-KB 2.8.1).
 
-#### Format
+#### Reader
 
 - fix(reader): Make stale-lock takeover exclusive with a claim file ([#154](https://github.com/alanbsmith/ontology-kit/pull/154), [@alanbsmith](https://github.com/alanbsmith))
   A lock left by a crashed okb command is now taken over exclusively, so two commands can't both end up holding a KB's write lock. One rare case remains, for locks held by another machine on a shared folder, and is documented.
