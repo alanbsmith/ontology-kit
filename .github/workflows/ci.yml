@@ -22,12 +22,10 @@ env:
   # Vale has no setup action; the Docs job downloads this release and checks it against this hash.
   VALE_VERSION: 3.22.0
   VALE_SHA256: 52f5cd0314a1b7384cac6aa102a68193977312f6ba9c9f3ae001b5deec8e3a10
-  # The Workflow lint job downloads these releases the same way. Dependabot doesn't update these pins:
-  # bump a version and its hash (the release's asset digest) together.
+  # actionlint publishes no GitHub Action (its docs install a release), so the Workflow lint job downloads this one the
+  # way it does Vale. Dependabot doesn't update these pins: bump the version and its hash (the release's asset digest) together.
   ACTIONLINT_VERSION: 1.7.12
   ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
-  ZIZMOR_VERSION: 1.32.0
-  ZIZMOR_SHA256: bb110cc765eca9cd7efb2e284a956be5974c60027b0970f16397d86208a9957b
 
 jobs:
   typecheck:
@@ -102,8 +100,9 @@ jobs:
       - run: pnpm lint:docs
 
   # Lints the workflows themselves: actionlint for mistakes (including shell in `run:` through shellcheck) and
-  # zizmor for security problems. zizmor fails the job on medium and above only; the low and informational findings
-  # today are style (`./` versus `$/` for local actions) and the packed-install step, so they are filtered out.
+  # zizmor, through its own action, for security problems. zizmor fails the job on medium and above only; the low and
+  # informational findings today are style (`./` versus `$/` for local actions) and the packed-install step, so they
+  # are filtered out.
   workflow-lint:
     name: Workflow lint
     runs-on: ubuntu-latest
@@ -119,19 +118,16 @@ jobs:
           mkdir "$RUNNER_TEMP/actionlint"
           tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP/actionlint"
           echo "$RUNNER_TEMP/actionlint" >> "$GITHUB_PATH"
-      - name: Install zizmor
-        run: |
-          curl -fsSL -o "$RUNNER_TEMP/zizmor.tar.gz" "https://github.com/zizmorcore/zizmor/releases/download/v${ZIZMOR_VERSION}/zizmor-x86_64-unknown-linux-gnu.tar.gz"
-          echo "${ZIZMOR_SHA256}  $RUNNER_TEMP/zizmor.tar.gz" | sha256sum --check
-          mkdir "$RUNNER_TEMP/zizmor"
-          tar -xzf "$RUNNER_TEMP/zizmor.tar.gz" -C "$RUNNER_TEMP/zizmor"
-          echo "$RUNNER_TEMP/zizmor" >> "$GITHUB_PATH"
       - name: actionlint
         run: actionlint
+      # The action checks the zizmor release it installs against a hash recorded in the action itself, and online
+      # audits use the job's own token. Findings show as annotations on the run, not in the security tab.
       - name: zizmor
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: zizmor --min-severity medium --gh-token "$GH_TOKEN" .
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          min-severity: medium
+          advanced-security: false
+          annotations: true
 
   site:
     name: Site
