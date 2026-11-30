@@ -12,7 +12,7 @@
   "scripts": {
     "okb": "node packages/okb/src/cli.ts",
     "prepare": "husky",
-    "build": "pnpm --filter @ontology-kit/reader --filter @ontology-kit/okb run build",
+    "build": "pnpm --filter @ontology-kit/reader --filter @ontology-kit/okb --filter @ontology-kit/mcp run build",
     "build:meta": "pnpm --filter @ontology-kit/okb run build:meta",
     "verify:quotes": "pnpm --filter @ontology-kit/okb run verify:quotes",
     "docs": "pnpm --filter @ontology-kit/okb run docs",

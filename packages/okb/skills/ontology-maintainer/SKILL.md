@@ -5,7 +5,7 @@ description: Use when someone looks after an existing okb knowledge base that is
 
 # Maintain an existing KB
 
-**Version 2.8.0.** It should match the meta-KB version that `okb version` prints.
+**Version 2.8.1.** It should match the meta-KB version that `okb version` prints.
 
 For the person (or the agent working for them) who looks after a KB that was built once and is now kept in git with `okb check` in CI. It works out what is open, does the routine update, and finishes with the pull request text. It adds no commands of its own: everything goes through `okb`. The same sequences, with their output, are in the maintainer guide (<https://ontology-kit.dev/build/maintaining/>) and the CI guide (<https://ontology-kit.dev/build/check-in-ci/>); read those when a step here is not enough.
 
@@ -20,7 +20,7 @@ For the person (or the agent working for them) who looks after a KB that was bui
 
 ## Step 0: Set up and triage
 
-1. Find okb with `okb version`. Compare the meta-KB version it prints with this skill's version. If they differ, tell the user the skill or okb is out of date and offer `okb skills status`, then `okb skills install`, before going on.
+1. Find okb with `okb version`. Compare the meta-KB version it prints with this skill's version. If they differ, tell the user the skill or okb is out of date and offer `okb skills status`, then `okb skills install`, before going on. `okb skills install` asks before it replaces a skill folder that is older or edited. You have no terminal to answer it, so it refuses and says what it found: show that to the user, and run it again with `--force` only after they agree (it keeps the old folder in a backup).
 2. Make sure you're on a branch cut from the KB's main branch (`git fetch origin`, `git branch --show-current`, `git status --short`). Don't work on `main`.
 3. Record what is already failing, before you touch anything, so the PR neither inherits nor hides it:
 

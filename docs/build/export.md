@@ -2,7 +2,7 @@
 
 Your ontology lives in three plain JSON files, which suit okb and git. A graph database or an app wants something else: nodes with labels and properties, ready to load. `okb export` writes your **data** that way, as JSON, as an openCypher script for Neo4j, Neptune or Memgraph, or as CSV files for the Neo4j and Neptune bulk loaders. okb only writes files. It never connects to a database. The files in your folder don't change.
 
-The ontology file format itself is in [File format](../FORMAT.md). This page covers the export. Either way, model the _meaning_ first (see _Model the domain, not the database_ in [Method](../METHOD.md)).
+If your reader is an agent, not a database or an app, [serve the KB](serve.md) instead. The ontology file format itself is in [File format](../FORMAT.md). This page covers the export. Either way, model the _meaning_ first (see _Model the domain, not the database_ in [Method](../METHOD.md)).
 
 ## Run an export
 
@@ -42,7 +42,7 @@ cat coffee.cypher
 
 ```text
 Wrote coffee.cypher: 1 nodes, 0 relationships (cypher).
-// Coffee Shop: exported by okb (meta-KB 2.8.0)
+// Coffee Shop: exported by okb (meta-KB 2.8.1)
 // Every node carries the OkbNode label and okbId, and MERGE matches on them, so you can run this script again without clearing the database. Neptune has no constraints: drop the first statement there.
 
 CREATE CONSTRAINT okb_id_unique IF NOT EXISTS FOR (n:OkbNode) REQUIRE n.okbId IS UNIQUE;

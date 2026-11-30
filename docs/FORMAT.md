@@ -123,6 +123,34 @@ These are not promised, and may change in any release: the text output of the MC
 
 `okb query` takes the same one-key object a stored question uses, so a query that works there works in a question. See [Review and iterate](build/review.md) for how to run one. A program that wants answers from a KB should call this layer, or `okb query`, rather than load the files into a database (see [Load a KB into a graph database](build/load-a-graph-database.md)).
 
+### Eval cases
+
+`okb export --format eval-cases` writes the questions that have a stored answer as cases for an evaluation runner (decision 0036). It is a young format: it may change in any release before 1.0, and the `format` string (`okb-eval-cases/1`) is how a reader tells versions apart.
+
+```json
+{
+  "format": "okb-eval-cases/1",
+  "kb": { "name": "Espresso drinks", "id": "espresso-drinks", "version": "1.0.0" },
+  "cases": [
+    {
+      "id": "cq.xxxxxx",
+      "number": 5,
+      "question": "Which drinks on the menu come with chocolate?",
+      "query": { "find": { "class": "Drink", "where": { "contains": "Chocolate syrup" } } },
+      "expect": ["Vertex mocha"],
+      "match": "exact",
+      "needs": [{ "id": "c.drink", "type": "Class", "name": "Drink" }]
+    }
+  ],
+  "skipped": [{ "id": "cq.yyyyyy", "number": 6, "question": "...", "reason": "no stored answer (okb cq answer)" }],
+  "notes": []
+}
+```
+
+- `kb.id` and `kb.version` are the release's id and version from `manifest.json` (see [Releases](#releases)), or `null` before the first release. Export fails if the folder changed since the release.
+- `query`, `expect` and `match` are the stored answer ([Expected answers](#expected-answers)). `needs` lists the nodes the question `NEEDS`: what a correct answer should retrieve.
+- A question with no stored answer is under `skipped`, not in `cases`.
+
 ## Edge types
 
 | Type                          | From → To                                      | Meaning                                                                                                     |
@@ -197,9 +225,9 @@ Everything is exported from `packages/reader/src/index.ts`, and nothing else in 
 | `OkbNode` and the node types                                                                                   | The typed union of every node (`ClassNode`, `SlotNode`, `InstanceNode`, `RuleNode`, ...), plus `NodeType`, `NodeOf<T>`, `GraphEdge`, `GraphNode`, `Manifest`, `Conventions`, `StoredValue`, `Facets` and the other types in the node tables above.                                                                         |
 | `STRUCTURAL_EDGE_TYPES`, `PROVENANCE_EDGE_TYPES`, `NODE_TYPES`, `isStructuralEdgeType`, `isProvenanceEdgeType` | The types the format registry defines. The first holds every edge type okb reserves (including `REFINES` and `FULFILLS`). The second is the provenance and rule layer: `CITES`, `PART_OF`, `GOVERNS`, `REFINES`, `FULFILLS`.                                                                                               |
 | `key`, `relType`, `slug`, `tokens`, `rawTokens`, `fold`, `stripAccents`                                        | The name helpers the format's identities are built from: `key` is the case- and delimiter-insensitive identity that `find` matches names by, `relType` turns a slot name into its edge type (`goesWellWith` becomes `GOES_WELL_WITH`), and `slug` builds the part of an id that comes from a name.                         |
-| `isRelationship`, `nodeLabel`, `nameOrText`, `literalValue`, `literalValues`, `edgeProps`, `findRoot`          | Small helpers.                                                                                                                                                                                                                                                                                                             |
+| `isRelationship`, `nodeLabel`, `nameOrText`, `literalValues`, `edgeProps`, `findRoot`                          | Small helpers.                                                                                                                                                                                                                                                                                                             |
 | `FORMAT`, `MANIFEST`, `VALUE_TYPES`, `DISPOSITIONS`, `CARDINALITIES`, `MODALITIES`, `VERIFICATION_STATUSES`    | The format name (`okb-lpg/3`), the manifest file name and the value lists the node tables use.                                                                                                                                                                                                                             |
-| `query`, `queryFind`, `queryTraverse`, `querySlots`, `queryGet`, `checkQuery`, `resultNames`, `MAX_DEPTH`      | The read-only query layer (see [The query layer](#the-query-layer-library-api)).                                                                                                                                                                                                                                           |
+| `query`, `queryFind`, `queryTraverse`, `querySlots`, `queryGet`, `checkQuery`, `resultNames`                   | The read-only query layer (see [The query layer](#the-query-layer-library-api)).                                                                                                                                                                                                                                           |
 | `OkbError`                                                                                                     | What loading and lookups throw for a problem a person can fix.                                                                                                                                                                                                                                                             |
 
 The edge lists come from `packages/okb/meta-kb/src/format.yaml`, the same registry `okb validate` reads, so they can't drift from it. A `provenance: true` flag on an edge type there puts it in `PROVENANCE_EDGE_TYPES`. Don't copy the lists into another tool; import them.
@@ -214,7 +242,7 @@ Loading trusts the files, as the CLI does. A hand-edited file may hold nodes tha
 
 ### Versions and semver
 
-The exports above follow semver. The reader package has its own version, but while the packages are young all three (`@ontology-kit/reader`, `@ontology-kit/okb` and the unscoped `ontology-kit`) release together at one version. Before 1.0, any release may break the API; [Releases](../CONTRIBUTING.md#releases) says what 1.0 will promise and how the package versions relate to the meta-KB version.
+The exports above follow semver. The reader package has its own version, but while the packages are young all four (`@ontology-kit/reader`, `@ontology-kit/okb`, `@ontology-kit/mcp` and the unscoped `ontology-kit`) release together at one version. Before 1.0, any release may break the API; [Releases](../CONTRIBUTING.md#releases) says what 1.0 will promise and how the package versions relate to the meta-KB version.
 
 - **Major (breaking):** removing or renaming an export; narrowing a type or signature; removing a node or edge property or changing its meaning; changing what `rel.values`, `rel.edge` or `rel.spec` return for a file that was valid before; dropping the conversion of an older format; raising the Node floor.
 - **Minor:** a new export; a new optional property on a node; a new node type or structural edge type (it appears in the lists, so a tool that reads the lists keeps working and one that copied them doesn't); reading a newer file format.
@@ -332,6 +360,24 @@ A team that wants other tools to pin a version of its knowledge base cuts releas
 Where it differs from the Canvas KB's manifest: the Canvas KB keeps `manifest.json` next to its `ontology/` and `docs-<date>/` folders and requires each dataset folder to hold exactly the files listed. An okb manifest lives inside the ontology folder, so its `ontology` dataset has `path: "."` and the folder also holds files the manifest doesn't pin (`manifest.json`, `RELEASES.md`, `releases/`, and in `docs` anything else in the folder). A verifier that treats unlisted files as an error will report them. A verifier that checks the listed files (what `okb release verify` does) works unchanged. The version is semver where the Canvas KB's is a date and a tag (`2026-10-14-v3`); `verify` accepts any string. To use a Canvas-style layout, put the KB folder inside a folder, name it `ontology`, and copy `manifest.json` up one level with `path: "ontology"`.
 
 `okb release verify` checks that every pinned file exists and matches its SHA-256, and that `okb.json` carries the manifest's version. It changes nothing and exits 1 on a difference, so a server or CI job can run it before it trusts the files. After a release, any edit to the folder makes it fail until the next release, which is the point: the version names exact bytes.
+
+## Skills the KB ships
+
+A KB folder may hold a `skills/` folder with skills the KB's own authors wrote, such as "choosing a component" in a design-system KB. okb itself never reads it: the three graph files are the KB, and `okb validate` and `okb check` ignore `skills/`. The MCP server (`okb-mcp`, see [Serve your KB to an agent](build/serve.md)) serves what is in it, when started with `--skills all` (the default serves only its bundled skills, because a KB's skills are instructions its author wrote), to a host that supports the [MCP skills extension](https://modelcontextprotocol.io/extensions/skills/overview).
+
+```text
+skills/
+  choosing-a-component/
+    SKILL.md              required
+    references/guide.md   any other files, in any folders
+```
+
+- **One folder per skill.** The folder name is the skill's name: lowercase letters, digits and single hyphens, at most 64 characters. Folders and files that start with a dot are skipped.
+- **`SKILL.md` starts with YAML frontmatter** holding a `name` that matches the folder and a `description` of at most 1,024 characters. Other keys are passed through unchanged.
+- **Limits.** `SKILL.md` is at most 100,000 bytes. A skill has at most 512 files and 16 MiB in all, and can't contain symbolic links. A skill can't take the name of a skill the server bundles, such as `query-kb`.
+- **Name the tools directly.** The extension doesn't say how a skill refers to the server's tools, so write their names (`find`, `get`, `list_rules`) in the text.
+
+The server checks every skill it serves when it starts and stops with a message that names the folder if one breaks a rule. `okb release` doesn't copy `skills/` into a release, so a skill is served as it is in the folder.
 
 ## Exporting to a graph database
 

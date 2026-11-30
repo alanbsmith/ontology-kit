@@ -1,13 +1,13 @@
 /**
  * Release helpers, used by .github/workflows/release.yml and tested in packages/okb/tests/release.test.ts.
  *
- *   node scripts/release.ts check [vX.Y.Z]   All three packages have the same version (and it matches the tag, if given),
+ *   node scripts/release.ts check [vX.Y.Z]   All four packages have the same version (and it matches the tag, if given),
  *                                            and docs/CHANGELOG.md has a dated entry for it.
  *   node scripts/release.ts notes <vX.Y.Z>   Prints the GitHub release notes: that changelog entry, formatted for a release page.
  *   node scripts/release.ts version          Prints the package version.
  *   node scripts/release.ts alpha-version    Prints the alpha version for HEAD: the next minor after the newest stable tag, plus
  *                                            `-alpha.N`, N being the commits since that minor's first release (so it only grows). Nothing is written.
- *   node scripts/release.ts set-version X    Writes X into the three package.json files (the alpha pack job does this, uncommitted).
+ *   node scripts/release.ts set-version X    Writes X into the four package.json files (the alpha pack job does this, uncommitted).
  *
  * Versions are read from the package.json files, so nothing here is typed by hand.
  */
@@ -17,8 +17,9 @@ import { dirname, join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
-// In publish order: okb depends on format, and the ontology-kit wrapper depends on okb.
-export const PACKAGES = ["packages/reader", "packages/okb", "packages/ontology-kit"];
+// The four packages. The release workflow publishes them in dependency order: the reader first, then okb and mcp (both depend on it), then the
+// ontology-kit wrapper (which depends on okb). This list is for reading and writing versions, so its order doesn't matter.
+export const PACKAGES = ["packages/reader", "packages/okb", "packages/ontology-kit", "packages/mcp"];
 
 const SEMVER = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
 
@@ -106,7 +107,7 @@ export function nextMinor(version: string): string {
 
 /**
  * The version an alpha build of HEAD publishes as, computed at publish time and never committed (a forward merge of a
- * stable release commit would conflict in the three package.json files if it were): the next minor after the newest
+ * stable release commit would conflict in the four package.json files if it were): the next minor after the newest
  * stable tag reachable from HEAD, then `-alpha.N`.
  *
  * N is the number of commits since the `vX.Y.0` tag of the newest stable minor (`v0.2.0` while `v0.2.1` is the newest
@@ -167,7 +168,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       process.stdout.write(releaseNotes(changelogEntry(version).notes, { tag: arg, repo: process.env.GITHUB_REPOSITORY, previousTag: previousTagOf(arg) }));
     } else if (cmd === "version") console.log(releaseVersion());
     else if (cmd === "alpha-version") {
-      releaseVersion(); // the three packages must still agree
+      releaseVersion(); // the four packages must still agree
       console.log(alphaVersion());
     } else if (cmd === "set-version") {
       if (!arg) throw new Error("Usage: release.ts set-version X.Y.Z");

@@ -114,10 +114,10 @@ describe("alpha versions", () => {
     assert.throws(() => alphaVersion(join(clone, "work")), /shallow clone/);
   });
 
-  it("writes one version into all three package.json files and keeps the rest", () => {
+  it("writes one version into all four package.json files and keeps the rest", () => {
     const root = mkdtempSync(join(tmpdir(), "okb-alpha-test-"));
-    const names = ["@ontology-kit/reader", "@ontology-kit/okb", "ontology-kit"];
-    ["packages/reader", "packages/okb", "packages/ontology-kit"].forEach((d, i) => {
+    const names = ["@ontology-kit/reader", "@ontology-kit/okb", "ontology-kit", "@ontology-kit/mcp"];
+    ["packages/reader", "packages/okb", "packages/ontology-kit", "packages/mcp"].forEach((d, i) => {
       mkdirSync(join(root, d), { recursive: true });
       writeFileSync(join(root, d, "package.json"), `{\n  "name": "${names[i]}",\n  "version": "0.2.0",\n  "dependencies": { "x": "0.2.0" }\n}\n`);
     });

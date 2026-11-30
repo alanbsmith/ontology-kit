@@ -133,3 +133,7 @@ The v1 meta-KB (`build_meta_kb.py`) was rebuilt from scratch in v2. Main differe
 ### v2.8.0
 
 - **A save cut short is reported.** The new rule `struct-no-save-leftovers` warns when a folder holds `okb.json.tmp`, `nodes.jsonl.tmp`, `edges.jsonl.tmp` or a `.okb.saving.tmp` marker, which an interrupted save (including one by an older okb) leaves behind. `okb validate` lists it, and `okb check` shows it on its validation line as a warning. The skills' version lines moved to match.
+
+### v2.8.1
+
+- **The skills say what to do when `okb skills install` asks.** `okb skills install` now asks before it replaces a skill folder that is older or edited, and refuses without a terminal. Every skill that offers it tells the agent to show the user what it found and to run it again with `--force` only after they agree. The skills' version lines moved to match.

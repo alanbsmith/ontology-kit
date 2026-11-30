@@ -65,6 +65,16 @@ jobs:
           cat "$RUNNER_TEMP/check.txt"
           exit "$status"
 
+      # Optional: ask the competency questions through the MCP server's tools, as an agent would, and not
+      # only against the files. Uncomment it if the KB is served with @ontology-kit/mcp. It needs the
+      # questions' answers stored (`okb cq answer`) and exits 1 when one fails. Add `continue-on-error: true`
+      # to report it without blocking the merge. The comment below reads this step's outcome through its `id`, and
+      # says "not safe to merge" when it failed, even if `continue-on-error` lets the job pass.
+      # - name: Run the competency questions through the MCP server
+      #   id: mcp
+      #   shell: bash
+      #   run: npx --yes @ontology-kit/mcp check "$KB_DIR"
+
       - name: Run okb diff against the base branch
         if: always()
         env:
@@ -81,13 +91,19 @@ jobs:
         if: always()
         env:
           RESULT: ${{ steps.check.outcome }}
+          # Empty while the optional MCP step above is commented out, which counts as "not run".
+          MCP_RESULT: ${{ steps.mcp.outcome }}
         shell: bash
         run: |
           # The backticks are Markdown, not command substitution.
           # shellcheck disable=SC2016
           {
             echo '<!-- okb-check -->'
-            if [ "$RESULT" = success ]; then echo '## okb check: safe to merge'; else echo '## okb check: not safe to merge'; fi
+            if [ "$RESULT" = success ] && [ "$MCP_RESULT" != failure ]; then echo '## okb check: safe to merge'; else echo '## okb check: not safe to merge'; fi
+            if [ "$MCP_RESULT" = failure ]; then
+              echo
+              echo 'The competency questions asked through the MCP server failed (see the step in the run log).'
+            fi
             echo
             echo '~~~~text'
             sed 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/check.txt"

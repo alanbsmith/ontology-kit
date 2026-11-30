@@ -17,20 +17,21 @@ export const skills: Command[] = [
     forms: [
       {
         sub: "install",
-        description: "Links the three skills into `~/.claude/skills/` (a link keeps them current when the package updates), or copies them. It replaces a link to an older okb, a broken link or an older copy. It refuses to touch a folder that is not one of okb's, and changes nothing if it refuses.",
+        description: "Links the skills into `~/.claude/skills/` (a link keeps them current when the package updates), or copies them. A skill that isn't there, a copy identical to okb's, a link to this okb and a broken link are handled without a question. For anything else that is there (an older or edited copy, a folder that isn't one of okb's skills, a link to somewhere else) it shows what it found and which files differ, and asks `Replace it? (y/N)`. Only `y` or `yes` continues; anything else leaves everything untouched and exits with code 2. The old folder is kept in `<skills folder>.backup/<skill>-<UTC time>/` (a link needs no backup). It asks only in a terminal; in a script, CI or an agent it refuses and changes nothing unless you pass `--force`. Every check runs before anything changes, so a no for one skill stops the whole run.",
         examples: ["okb skills install", "okb skills install --copy", "okb skills install --dir ~/.cursor/skills"],
         args: [
           ["--copy", "flag", "Copy the skill folders instead of linking to them. Run it again after you update okb."],
           ["--dir", "path", "The skills folder to use instead of `~/.claude/skills/`. The `OKB_SKILLS_DIR` environment variable sets it too."],
-          ["--force", "flag", "Delete a folder or file that is not one of okb's skills (or a copy you edited) and put the skill in its place."],
+          ["--force", "flag", "Replace without asking, for scripts and CI. The old folder is still kept in the backup folder."],
         ],
         options: { copy: bool, dir: str, force: bool },
         usage: SKILLS_USAGE,
         max: 0,
         cheat: { example: "okb skills install", description: "Install the Claude skills that ship with okb" },
-        run: (ctx) => {
-          const { dir, lines } = skillsInstallReport({ dir: ctx.opts.dir, copy: ctx.opts.copy, force: ctx.opts.force });
-          ctx.emit(() => ({ dir, lines }), () => renderSkillsInstall(dir, lines));
+        run: async (ctx) => {
+          // --json output can't carry a question, so it behaves as if there were no terminal.
+          const { dir, lines, backups } = await skillsInstallReport({ dir: ctx.opts.dir, copy: ctx.opts.copy, force: ctx.opts.force, interactive: ctx.json ? false : undefined });
+          ctx.emit(() => ({ dir, lines, backups }), () => renderSkillsInstall(dir, lines));
         },
       },
       {

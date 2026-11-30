@@ -59,7 +59,7 @@ describe("the okb-lpg/3 layout", () => {
     ] as OkbNode[], []);
     const dir = tmp("okb-sort-");
     writeFileSync(join(dir, "okb.json"), "{}");
-    o.root = dir;
+    Object.assign(o, { root: dir }); // root is readonly; a test folder needs a real one
     o.save();
     assert.deepEqual(lines(join(dir, "nodes.jsonl")).map((l) => JSON.parse(l).id), ["cq.2", "cq.10", "ontology"]);
   });

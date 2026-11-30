@@ -1,4 +1,4 @@
-# Publishes the three packages to npm after CI passes, on one of two triggers:
+# Publishes the four packages to npm after CI passes, on one of two triggers:
 #   Tag:        git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z      (stable: `latest`)
 #   Alpha:      a push to prerelease/alpha publishes X.Y.0-alpha.N under the `alpha` dist-tag, never `latest`
 #               (the version is computed at publish time and never committed; see scripts/release.ts alpha-version)
@@ -43,7 +43,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - name: Check the tag, the three package versions and the changelog entry (or compute the alpha version)
+      - name: Check the tag, the four package versions and the changelog entry (or compute the alpha version)
         id: check
         env:
           EVENT: ${{ github.event_name }}
@@ -125,8 +125,8 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           cache: ""
-      # An alpha's version exists only in this job's working copy: it is written into the three package.json
-      # files before packing and is never committed. The packaging tests then pack and install the three
+      # An alpha's version exists only in this job's working copy: it is written into the four package.json
+      # files before packing and is never committed. The packaging tests then pack and install the four
       # packages at that version, the same checks a stable release passes.
       - name: Apply the alpha version and run the packaging tests
         if: env.ALPHA == 'true'
@@ -134,12 +134,13 @@ jobs:
           node scripts/release.ts set-version "$VERSION"
           node --test packages/okb/tests/package.test.ts
       # `pnpm pack` builds dist/ (prepack) and rewrites workspace:* dependencies to the real version.
-      - name: Pack the three packages
+      - name: Pack the four packages
         run: |
           mkdir tarballs
           pnpm --filter @ontology-kit/reader pack --pack-destination tarballs
           pnpm --filter @ontology-kit/okb pack --pack-destination tarballs
           pnpm --filter ontology-kit pack --pack-destination tarballs
+          pnpm --filter @ontology-kit/mcp pack --pack-destination tarballs
           ls -l tarballs
       - name: Write the release notes from the changelog
         if: env.ALPHA != 'true'
@@ -200,20 +201,20 @@ jobs:
           name: tarballs
           path: tarballs
       # The tarball paths start with ./ because npm reads `tarballs/x.tgz` as a GitHub owner/repo shorthand.
-      # In dependency order: the reader package, then okb (which depends on it), then the wrapper.
+      # In dependency order: the reader package, then okb and the MCP server (which depend on it), then the wrapper.
       # A version already on npm is skipped, so a re-run finishes a release that stopped halfway. That is safe for
       # alphas too, but only while prerelease/alpha is never rewritten: an alpha's number is the branch's commit count since
       # the minor's .0 release (unpadded: semver forbids leading zeros), so one version is one commit only if history only
       # grows. The branch ruleset forbids force pushes; a rewrite could skip a new commit that reuses a published number.
       # `npm publish` of a tarball does the OIDC token exchange; provenance is on explicitly so the
       # publish fails rather than going out without it.
-      - name: Publish @ontology-kit/reader, @ontology-kit/okb, then ontology-kit
+      - name: Publish @ontology-kit/reader, @ontology-kit/okb, @ontology-kit/mcp, then ontology-kit
         run: |
           set -eu
           flags="--access public --provenance"
           # An alpha goes out under `alpha` and can never become `latest`; other prereleases under `next`.
           case "$VERSION" in *-alpha.*) flags="$flags --tag alpha" ;; *-*) flags="$flags --tag next" ;; esac
-          for entry in "@ontology-kit/reader:./tarballs/ontology-kit-reader-${VERSION}.tgz" "@ontology-kit/okb:./tarballs/ontology-kit-okb-${VERSION}.tgz" "ontology-kit:./tarballs/ontology-kit-${VERSION}.tgz"; do
+          for entry in "@ontology-kit/reader:./tarballs/ontology-kit-reader-${VERSION}.tgz" "@ontology-kit/okb:./tarballs/ontology-kit-okb-${VERSION}.tgz" "@ontology-kit/mcp:./tarballs/ontology-kit-mcp-${VERSION}.tgz" "ontology-kit:./tarballs/ontology-kit-${VERSION}.tgz"; do
             name="${entry%%:*}"
             tarball="${entry#*:}"
             if [ -n "$(npm view "${name}@${VERSION}" version 2>/dev/null)" ]; then

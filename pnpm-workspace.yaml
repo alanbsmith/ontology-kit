@@ -1,6 +1,7 @@
 # One `pnpm install` at the root installs every package and the docs site, with one lockfile.
 #   packages/reader  the file-format reader (@ontology-kit/reader): types, loading, relationship values
 #   packages/okb     the okb CLI (@ontology-kit/okb), with the meta-KB, skills, examples and tests
+#   packages/mcp     the MCP server (@ontology-kit/mcp), which serves a KB to an agent
 #   packages/ontology-kit  the unscoped wrapper (ontology-kit) that forwards to okb
 #   site          the docs site (private)
 packages:

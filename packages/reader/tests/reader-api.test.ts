@@ -14,9 +14,9 @@ const FORMAT_DOC = join(dirname(dirname(PKG)), "docs", "FORMAT.md");
 
 /** The public allowlist. Adding or removing a name here is a semver decision (docs/FORMAT.md). */
 const PUBLIC_EXPORTS = [
-  "CARDINALITIES", "DISPOSITIONS", "FORMAT", "MANIFEST", "MAX_DEPTH", "MODALITIES", "NODE_TYPES", "OkbError", "Ontology",
+  "CARDINALITIES", "DISPOSITIONS", "FORMAT", "MANIFEST", "MODALITIES", "NODE_TYPES", "OkbError", "Ontology",
   "PROVENANCE_EDGE_TYPES", "Relationships", "STRUCTURAL_EDGE_TYPES", "VALUE_TYPES", "VERIFICATION_STATUSES",
-  "checkQuery", "edgeProps", "findRoot", "fold", "isProvenanceEdgeType", "isRelationship", "isStructuralEdgeType", "key", "literalValue",
+  "checkQuery", "edgeProps", "findRoot", "fold", "isProvenanceEdgeType", "isRelationship", "isStructuralEdgeType", "key",
   "literalValues", "nameOrText", "nodeLabel", "query", "queryFind", "queryGet", "querySlots", "queryTraverse", "rawTokens", "relType", "resultNames", "slug", "stripAccents", "tokens",
 ];
 
