@@ -149,15 +149,15 @@ Add new project terms to `.vale/styles/config/vocabularies/Okb/accept.txt` (it's
 
 GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and every push to `main`. Each job is a separate status check:
 
-| Check           | What it runs                                                                                                           | Run it locally                                                                           |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Typecheck       | `pnpm tsc`                                                                                                             | `pnpm tsc`                                                                               |
-| Build and test  | `pnpm build`, then `pnpm test`                                                                                         | `pnpm build && pnpm test`                                                                |
-| Generated files | Regenerates everything, then fails if `git status` shows a change                                                      | `pnpm build:meta && pnpm run docs && pnpm example`, then `git status`                    |
-| Docs            | The docs drift check, then `pnpm lint:docs` (Vale errors fail; warnings and suggestions don't)                         | `node .claude/skills/okb-docs-drift/scripts/check-docs.ts && pnpm lint:docs`             |
-| Site            | `pnpm site`                                                                                                            | `pnpm site`                                                                              |
-| Node 24 runtime | Packs the four packages, installs them on Node 24, runs `okb version`, `okb init`, `okb validate` and `okb-mcp --help` | `pnpm test` runs the same on your Node; use `nvm use 24` to try the floor                |
-| Workflow lint   | `actionlint` on the workflows, and `zizmor` (medium and above) for security problems in them                           | `brew install actionlint zizmor`, then `actionlint` and `zizmor --min-severity medium .` |
+| Check             | What it runs                                                                                                           | Run it locally                                                               |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Typecheck         | `pnpm tsc`                                                                                                             | `pnpm tsc`                                                                   |
+| Build and test    | `pnpm build`, then `pnpm test`                                                                                         | `pnpm build && pnpm test`                                                    |
+| Generated files   | Regenerates everything, then fails if `git status` shows a change                                                      | `pnpm build:meta && pnpm run docs && pnpm example`, then `git status`        |
+| Docs              | The docs drift check, then `pnpm lint:docs` (Vale errors fail; warnings and suggestions don't)                         | `node .claude/skills/okb-docs-drift/scripts/check-docs.ts && pnpm lint:docs` |
+| Site              | `pnpm site`                                                                                                            | `pnpm site`                                                                  |
+| Node 24 runtime   | Packs the four packages, installs them on Node 24, runs `okb version`, `okb init`, `okb validate` and `okb-mcp --help` | `pnpm test` runs the same on your Node; use `nvm use 24` to try the floor    |
+| Workflow security | `zizmor` (medium and above) on the workflows, with its online audits                                                   | `brew install zizmor`, then `zizmor --min-severity medium .`                 |
 
 A second workflow, `.github/workflows/pr.yml`, checks the pull request itself: **Commit messages**, **PR title** and **PR description**. It also reruns when you edit the description. [Commits and pull requests](#commits-and-pull-requests) says what it expects.
 

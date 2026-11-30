@@ -110,8 +110,6 @@ jobs:
           # prerelease/alpha into it (or resolves them in the web editor) and merges the pull request.
           branch="forward-merge/main-${MAIN_SHA:0:7}"
           remote_git push --force "$remote" "${MAIN_SHA}:refs/heads/${branch}"
-          # The backticks in the body are Markdown, not command substitution.
-          # shellcheck disable=SC2016
           gh pr create --base prerelease/alpha --head "$branch" \
             --title "chore: Merge main into prerelease/alpha" \
             --body "$(printf '## Release Category\n\nInfrastructure\n\n## Release Notes\n\nNone\n\nThe forward merge of `main` (%s) conflicts. Resolve the conflicts, then **merge this pull request with a merge commit** (not a squash), so the branches stay in sync.' "$MAIN_SHA")"
