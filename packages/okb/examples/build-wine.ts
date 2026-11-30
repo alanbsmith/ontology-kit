@@ -17,7 +17,7 @@ const DIR = join(ROOT, "examples", "wine");
 // rebuilding it gives identical files on any day and in any time zone.
 const EXAMPLE_DATE = "2026-09-23";
 
-buildTutorial({
+await buildTutorial({
   dir: DIR,
   date: EXAMPLE_DATE,
   transcript: {
