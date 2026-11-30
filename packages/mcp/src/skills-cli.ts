@@ -167,6 +167,26 @@ function inspect(name: string, dir: string): Report {
   return { name, path: target, state: "current", how: "copy", version: found, detail: `a copy of this package's skill, version ${want}` };
 }
 
+/** `realpathSync` that also works for a folder that doesn't exist yet: the real path of its nearest existing ancestor, plus the rest. */
+function realpathLoose(p: string): string {
+  const rest: string[] = [];
+  let cur = path.resolve(p);
+  while (!existsSync(cur) && path.dirname(cur) !== cur) {
+    rest.unshift(path.basename(cur));
+    cur = path.dirname(cur);
+  }
+  return path.join(realpathSync(cur), ...rest);
+}
+
+/** Refuses a skills folder that is, or holds, this package's own `skills/` folder: installing there would replace the bundled skill with a link to itself. */
+function refuseOwnFolder(dir: string): void {
+  const real = realpathLoose(dir);
+  const bundled = realpathSync(BUNDLED_SKILLS_DIR);
+  if (real === bundled || bundled.startsWith(real + path.sep)) {
+    throw new OkbMcpError(`${dir} is ${real === bundled ? "this package's own skills folder" : `a folder that holds this package's own skills folder (${bundled})`}, so installing there would replace the bundled skills. Choose another skills folder with --dir.`);
+  }
+}
+
 function bundledNames(): string[] {
   return readdirSync(BUNDLED_SKILLS_DIR, { withFileTypes: true }).filter((e) => e.isDirectory() && existsSync(path.join(BUNDLED_SKILLS_DIR, e.name, "SKILL.md"))).map((e) => e.name).sort();
 }
@@ -179,6 +199,7 @@ export function skillsStatus(dir: string): Report[] {
 export function installSkills(dirOption: string, opts: { copy?: boolean; force?: boolean } = {}): string[] {
   const dir = path.resolve(dirOption);
   const want = opts.copy ? "copy" : "link";
+  refuseOwnFolder(dir);
   const before = bundledNames().map((n) => inspect(n, dir));
   const refused = before.filter((r) => (r.state === "foreign" || r.state === "modified") && !opts.force);
   if (refused.length) {

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, realpathSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -117,6 +117,34 @@ test("install refuses a foreign or edited folder without --force, changing nothi
   writeFileSync(md, readFileSync(md, "utf8").replace(/\*\*Version [^*]+\.\*\*/, "**Version 0.0.1.**"));
   assert.match((await skills(["status", "--dir", copies])).out, /out of date/);
   assert.match((await skills(["install", "--copy", "--dir", copies])).out, /copied \(replaced a copy at version 0\.0\.1/);
+});
+
+test("install refuses the package's own skills folder, or a folder holding it, and leaves it untouched", async () => {
+  const bundled = path.join(BUNDLED, "query-kb");
+  const before = readFileSync(path.join(bundled, "SKILL.md"), "utf8");
+  try {
+  for (const dir of [BUNDLED, path.dirname(BUNDLED), path.join(tempDir("okb-mcp-alias-"), "alias")]) {
+    if (dir.endsWith("alias")) symlinkSync(BUNDLED, dir, "junction");
+    for (const args of [[], ["--copy"], ["--force"], ["--copy", "--force"]]) {
+      const r = await skills(["install", "--dir", dir, ...args]);
+      assert.equal(r.code, 2, `${dir} ${args}`);
+      assert.match(r.err, /skills folder/);
+    }
+    const viaEnv = await skills(["install"], { OKB_SKILLS_DIR: dir });
+    assert.equal(viaEnv.code, 2);
+  }
+  } finally {
+    // A broken install would have replaced the bundled folder with a link to itself; put it back so later tests still run.
+    if (lstatSync(bundled).isSymbolicLink() || !existsSync(path.join(bundled, "SKILL.md"))) {
+      rmSync(bundled, { recursive: true, force: true });
+      mkdirSync(bundled);
+      writeFileSync(path.join(bundled, "SKILL.md"), before);
+    }
+  }
+  assert.ok(lstatSync(path.join(BUNDLED, "query-kb")).isDirectory());
+  assert.ok(!lstatSync(path.join(BUNDLED, "query-kb")).isSymbolicLink());
+  assert.equal(readFileSync(path.join(BUNDLED, "query-kb", "SKILL.md"), "utf8"), before);
+  assert.doesNotThrow(() => realpathSync(path.join(BUNDLED, "query-kb")));
 });
 
 test("OKB_SKILLS_DIR sets the folder, and --dir wins over it", async () => {
