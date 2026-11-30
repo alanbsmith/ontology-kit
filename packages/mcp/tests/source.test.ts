@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "node:test";
-import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, linkSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
@@ -182,6 +182,37 @@ test("the KB's own files can't be read, however the path is spelled", () => {
     );
     assert.throws(() => readSource(aliased, root, { source: "Alias" }), /isn't available/);
     assert.match(readSource(ont, root, { source: "Notes" }), /Notes: 2 lines/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("read_source keeps to the KB's documents: no dotfiles, save leftovers or hard links to the data files", () => {
+  const root = mkdtempSync(path.join(tmpdir(), "okb-mcp-docs-"));
+  try {
+    cpSync(LUMEN, root, { recursive: true });
+    for (const f of [".env", "nodes.jsonl.tmp", "okb.json.tmp", "edges.jsonl.tmp", "docs/draft.tmp"]) writeFileSync(path.join(root, f), "# secret rule text\n");
+    mkdirSync(path.join(root, ".private"));
+    writeFileSync(path.join(root, ".private", "a.md"), "# secret rule text\n");
+    mkdirSync(path.join(root, "docs", ".hidden"));
+    writeFileSync(path.join(root, "docs", ".hidden", "a.md"), "# secret rule text\n");
+    linkSync(path.join(root, "nodes.jsonl"), path.join(root, "docs", "hard.md"));
+    linkSync(path.join(root, "okb.json"), path.join(root, "hard-okb.txt"));
+    writeFileSync(path.join(root, "docs", "plain.txt"), "plain text\n");
+    const paths = [".env", "nodes.jsonl.tmp", "okb.json.tmp", "edges.jsonl.tmp", "docs/draft.tmp", ".private/a.md", "docs/.hidden/a.md", "docs/hard.md", "hard-okb.txt", "./.env", "docs/../.env", "NODES.JSONL.TMP"];
+    const ont = Ontology.fromData(
+      [
+        { type: "Ontology", id: "ontology", name: "T" },
+        { type: "Source", id: "src.plain", title: "Plain", localPath: "docs/plain.txt" },
+        ...paths.map((p, i) => ({ type: "Source", id: `src.p${i}`, title: `P${i}`, localPath: p })),
+      ] as unknown as OkbNode[],
+      [],
+    );
+    paths.forEach((p, i) => {
+      assert.throws(() => readSource(ont, root, { source: `P${i}` }), (e) => e instanceof OkbMcpError && /isn't available/.test(e.message) && !/secret/.test(e.message), p);
+    });
+    assert.match(readSource(ont, root, { source: "Plain" }), /Plain: 2 lines/);
+    assert.match(readSource(loadForServing(root).ontology, root, { source: "Button", heading: "Accessibility" }), /accessible name/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

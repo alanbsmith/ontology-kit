@@ -1,7 +1,7 @@
 // read_source: the text of a cited source document, by heading or by line range.
 // The ontology cites where things came from (document, heading, line); this lets an agent
 // open that place without the ontology holding the text itself.
-import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import path from "node:path";
 import type { Ontology } from "@ontology-kit/reader";
 import { OkbMcpError } from "./errors.ts";
@@ -62,11 +62,31 @@ function parseLines(spec: string, total: number): [number, number] {
   return [start, Math.min(end, total)];
 }
 
-/** The KB's own files: its manifest, data, legacy data and the lock and save files. Compared case-insensitively, as a case-insensitive file system would resolve them. */
-const OWN_FILES = new Set(["okb.json", "nodes.jsonl", "edges.jsonl", "nodes.json", "edges.json"]);
+/** The KB's data files. Compared case-insensitively, as a case-insensitive file system would resolve them. */
+const OWN_FILES = ["okb.json", "nodes.jsonl", "edges.jsonl", "nodes.json", "edges.json"];
+
+/**
+ * Whether a path inside the folder is not one of the KB's documents: a name starting with `.` in any segment (`.env`, `.okb.lock`, `.git/`),
+ * a name ending in `.tmp` (the save leftovers `nodes.jsonl.tmp`, `edges.jsonl.tmp` and `okb.json.tmp` hold the whole KB, unverified rules included),
+ * or one of the data files by name. A hard link to a data file has another name, so `isDataFile` compares identity instead.
+ */
 function isOwnFile(relative: string): boolean {
-  const name = relative.toLowerCase();
-  return OWN_FILES.has(name) || (name.startsWith(".okb") && !name.includes(path.sep));
+  const parts = relative.split(/[\\/]+/).map((p) => p.toLowerCase());
+  const name = parts[parts.length - 1] ?? "";
+  return parts.some((p) => p.startsWith(".")) || name.endsWith(".tmp") || (parts.length === 1 && OWN_FILES.includes(name));
+}
+
+/** Whether `file` is the same file (device and inode) as one of the KB's data files in `realRoot`, under whatever name. */
+function isDataFile(realRoot: string, file: string): boolean {
+  const here = statSync(file, { bigint: true });
+  return OWN_FILES.some((name) => {
+    try {
+      const own = statSync(path.join(realRoot, name), { bigint: true });
+      return own.dev === here.dev && own.ino === here.ino;
+    } catch {
+      return false;
+    }
+  });
 }
 
 /** `root` is the ontology folder: a source's `localPath` is relative to it. */
@@ -84,6 +104,7 @@ export function readSource(ont: Ontology, root: string, args: ReadSourceArgs, ma
   const inside = path.relative(realRoot, realFile);
   if (isOwnFile(inside) || isOwnFile(path.relative(realRoot, path.resolve(realRoot, localPath)))) throw unavailable;
   if (inside === "" || inside === ".." || inside.startsWith(`..${path.sep}`) || path.isAbsolute(inside)) throw unavailable;
+  if (isDataFile(realRoot, realFile)) throw unavailable;
   const all = readFileSync(realFile, "utf8").split("\n");
   const total = all.length;
 
