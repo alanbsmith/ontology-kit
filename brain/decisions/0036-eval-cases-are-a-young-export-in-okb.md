@@ -1,7 +1,7 @@
 ---
 summary: An eval case is a competency question with a stored answer. okb writes them with `okb export --format eval-cases`, a small JSON file marked young, that names the released KB version. A runner serves that release through the MCP server and checks the snapshot it reports.
-status: proposed
-decided-by: owner
+status: accepted
+decided-by: owner, on a recommendation
 date: 2026-11-29
 updated: 2026-11-29
 links: ["#165", "#94", "#97", "#98", "0030-an-evaluation-runner-for-goal-6.md", "0034-one-read-only-query-layer-in-the-reader.md", "packages/okb/src/export-eval-cases.ts"]
@@ -36,6 +36,8 @@ The server then reports those two values at `eval-kit://snapshot`, and the runne
 - The shape is plain JSON with no runner's name in it, which keeps okb independent of any one runner ([0030](0030-an-evaluation-runner-for-goal-6.md)). A runner that wants another layout converts this file, which is a few lines.
 - It is a format on the export command and not a new command, so there is one command more to freeze, not two.
 
+**An eval case and a competency question.** An eval case is a view of a competency question, not a second thing to keep. Both hold the same question, answer and `needs`, and they serve different purposes: a competency question tests the KB (does it hold the answer, checked by `okb cq check` and `okb-mcp check`), and an eval case tests an agent (does it retrieve the right facts and answer correctly). The export only reads the competency question, so the two can't drift. If a runner later needs something a competency question doesn't hold, such as alternative phrasings, distractors or a grading rubric, that is a new decision and not a reason to copy the question into a second store.
+
 **Weighed:**
 
 - **An adapter package per runner.** Rejected for now: runners' case formats are young, and each adapter would copy okb's answer storage. Revisit if a second runner needs a layout this one can't convert.
@@ -44,7 +46,7 @@ The server then reports those two values at `eval-kit://snapshot`, and the runne
 
 **Out of scope:** running or grading evals, and the deterministic checks of the MCP tools ([#98](https://github.com/alanbsmith/ontology-kit/issues/98)).
 
-**Open questions for the owner:**
+**Left open when accepted** (revisit when a runner needs them):
 
 1. Is `needs` the right "expected retrieval", or does the runner want the facts themselves (the rows `query` returns, with sources)?
 2. Should export refuse an unreleased KB (today it writes `null` and a note, so the espresso example works)?
