@@ -208,3 +208,37 @@ test("replacing an install leaves no staged or moved-aside entries, and the old 
   assert.deepEqual(readdirSync(dir), ["query-kb"]);
   assert.ok(lstatSync(path.join(dir, "query-kb")).isSymbolicLink());
 });
+
+test("a live link whose path says 'no longer exists' still needs --force", async () => {
+  const dir = tempDir("okb-mcp-skills-dir-");
+  const base = tempDir("okb-mcp-trick-");
+  const mine = path.join(base, "no longer exists");
+  mkdirSync(mine);
+  writeFileSync(path.join(mine, "SKILL.md"), "mine");
+  symlinkSync(mine, path.join(dir, "query-kb"), "junction");
+  const refused = await skills(["install", "--dir", dir]);
+  assert.equal(refused.code, 2);
+  assert.equal(readlinkSync(path.join(dir, "query-kb")), mine);
+  // A link that really dangles is replaced without --force, as before.
+  const dir2 = tempDir("okb-mcp-skills-dir-");
+  symlinkSync(path.join(base, "gone"), path.join(dir2, "query-kb"), "junction");
+  assert.equal((await skills(["install", "--dir", dir2])).code, 0);
+});
+
+test("install refuses a folder inside the package's own skills folder", async () => {
+  const bundled = path.join(BUNDLED, "query-kb");
+  const before = readFileSync(path.join(bundled, "SKILL.md"), "utf8");
+  try {
+    for (const dir of [bundled, path.join(bundled, "sub")]) {
+      const r = await skills(["install", "--dir", dir]);
+      assert.equal(r.code, 2, dir);
+      assert.match(r.err, /skills folder/);
+    }
+  } finally {
+    // A broken guard would have put a link inside the bundled skill; remove it so later tests still run.
+    rmSync(path.join(bundled, "query-kb"), { recursive: true, force: true });
+    rmSync(path.join(bundled, "sub"), { recursive: true, force: true });
+  }
+  assert.equal(readFileSync(path.join(bundled, "SKILL.md"), "utf8"), before);
+  assert.ok(!existsSync(path.join(bundled, "query-kb")));
+});

@@ -145,6 +145,8 @@ interface Report {
   state: State;
   how?: "link" | "copy";
   version?: string;
+  /** A link whose target is gone: the one stale case that is safe to replace without `--force`. */
+  dangling?: boolean;
   detail: string;
 }
 
@@ -160,7 +162,7 @@ function inspect(name: string, dir: string): Report {
   }
   if (st.isSymbolicLink()) {
     const to = path.resolve(dir, readlinkSync(target));
-    if (!existsSync(target)) return { name, path: target, state: "stale", how: "link", detail: `a link to ${to}, which no longer exists (an update moved the package?)` };
+    if (!existsSync(target)) return { name, path: target, state: "stale", how: "link", dangling: true, detail: `a link to ${to}, which no longer exists (an update moved the package?)` };
     if (realpathSync(target) === realpathSync(source)) return { name, path: target, state: "current", how: "link", version: want, detail: `linked to this package, version ${want}` };
     return { name, path: target, state: "stale", how: "link", version: versionOf(target), detail: `linked to ${to}, not to this package` };
   }
@@ -174,7 +176,7 @@ function inspect(name: string, dir: string): Report {
 /** Whether install must not replace this without `--force`: anything that isn't missing, current, or a dangling link. */
 function needsForce(r: Report): boolean {
   if (r.state === "foreign" || r.state === "modified") return true;
-  return r.state === "stale" && !r.detail.includes("no longer exists");
+  return r.state === "stale" && !r.dangling;
 }
 
 /** `realpathSync` that also works for a folder that doesn't exist yet: the real path of its nearest existing ancestor, plus the rest. */
@@ -192,8 +194,9 @@ function realpathLoose(p: string): string {
 function refuseOwnFolder(dir: string): void {
   const real = realpathLoose(dir);
   const bundled = realpathSync(BUNDLED_SKILLS_DIR);
-  if (real === bundled || bundled.startsWith(real + path.sep)) {
-    throw new OkbMcpError(`${dir} is ${real === bundled ? "this package's own skills folder" : `a folder that holds this package's own skills folder (${bundled})`}, so installing there would replace the bundled skills. Choose another skills folder with --dir.`);
+  if (real === bundled || bundled.startsWith(real + path.sep) || real.startsWith(bundled + path.sep)) {
+    const what = real === bundled ? "this package's own skills folder" : real.startsWith(bundled + path.sep) ? `inside this package's own skills folder (${bundled})` : `a folder that holds this package's own skills folder (${bundled})`;
+    throw new OkbMcpError(`${dir} is ${what}, so installing there would replace or break the bundled skills. Choose another skills folder with --dir.`);
   }
 }
 
