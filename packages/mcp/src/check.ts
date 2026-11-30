@@ -18,7 +18,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { checkQuery, OkbError, type CompetencyQuestionNode, type Ontology } from "@ontology-kit/reader";
 import { OkbMcpError } from "./errors.ts";
-import { classesOf, displayName, resolve, squash } from "./graph.ts";
+import { classesOf, displayName, relNames, resolve, resolveRelationship, squash } from "./graph.ts";
 import { createServer } from "./server.ts";
 
 export type MatchMode = "exact" | "includes";
@@ -143,10 +143,14 @@ async function viaTraverse(
   q: { from: string | string[]; slot: string; direction?: "out" | "in"; depth?: number },
 ): Promise<{ tool: string; names: string[] }> {
   const from = Array.isArray(q.from) ? q.from : [q.from];
+  // A stored `direction` is relative to the slot named, as in the reader's query layer; the tool's is relative to how the
+  // edges are stored. They differ for the inverse half of a pair, so an explicit direction is flipped there.
+  const named = resolveRelationship(ont, q.slot);
+  const direction = q.direction && named.backwards ? (q.direction === "out" ? "in" : "out") : q.direction;
   const text = await ask(call, "traverse", {
     from,
     relationship: q.slot,
-    ...(q.direction ? { direction: q.direction } : {}),
+    ...(direction ? { direction } : {}),
     ...(q.depth ? { depth: q.depth } : {}),
   });
   const lines = text.split("\n");
@@ -156,34 +160,20 @@ async function viaTraverse(
     throw unreadable("traverse", lines[0] ?? "");
   }
   const known = [...ont.ofType("Class"), ...ont.ofType("Instance")].map(displayName);
-  // The names the links start from at each depth. A link's far end is the side that isn't one of them.
-  const reached: Set<string>[] = [new Set(from.map((f) => norm(startName(ont, f))))];
+  // The tool writes the start on the left and the far end on the right, except when it reads backwards without a
+  // declared inverse: then it writes the statement as stored, "far —verb→ start". The direction says which, however many ends are starts.
+  const inverse = relNames(ont).hasInverse(ont.rel.spec(named.slot.id)!.type);
+  const farIsRight = header[1] === "following" || inverse;
   const names: string[] = [];
   for (const line of lines.slice(1)) {
     const m = TRAVERSE_LINE.exec(line);
     if (!m) throw unreadable("traverse", line);
-    const depth = m[1].length / 2 + 1;
     const left = m[2];
     const right = leadingName(m[4], known, [" {", " [rule:", " (inherited from"]);
     if (right === undefined) throw unreadable("traverse", line);
-    const starts = reached[depth - 1];
-    if (!starts) throw unreadable("traverse", line);
-    const leftStarts = starts.has(norm(left));
-    const rightStarts = starts.has(norm(right));
-    const far = leftStarts !== rightStarts ? (leftStarts ? right : left) : header[1] === "following" ? right : left;
-    (reached[depth] ??= new Set()).add(norm(far));
-    names.push(far);
+    names.push(farIsRight ? right : left);
   }
   return { tool: "traverse", names };
-}
-
-/** The display name of a starting point, so it can be told apart from the far end of a link. */
-function startName(ont: Ontology, ref: string): string {
-  try {
-    return displayName(resolve(ont, ref, ["Class", "Instance"]));
-  } catch {
-    return ref;
-  }
 }
 
 // get (a property's values) ---------------------------------------------

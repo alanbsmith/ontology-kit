@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { checkQuestionsThroughServer, describeResult, type CheckResult } from "../src/check.ts";
@@ -106,4 +106,39 @@ test("a stored query the tools can't express says so, fails, and doesn't crash o
 test("usage errors exit 2", () => {
   assert.equal(spawnSync(process.execPath, [CLI, "check"], { encoding: "utf8" }).status, 2);
   assert.equal(run(path.join(tempDir(), "missing")).status, 2);
+});
+
+/** A copy of the wine example (its three data files) whose cq.4mz6a9 carries the given stored answer. */
+function wineWithAnswer(answer: Answer): string {
+  const dir = tempDir("okb-mcp-check-wine-");
+  mkdirSync(dir, { recursive: true });
+  for (const f of ["okb.json", "nodes.jsonl", "edges.jsonl"]) cpSync(path.join(WINE, f), path.join(dir, f));
+  const file = path.join(dir, "nodes.jsonl");
+  const lines = readFileSync(file, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as Record<string, unknown>);
+  lines.find((n) => n.id === "cq.4mz6a9")!.answer = answer;
+  writeFileSync(file, lines.map((n) => JSON.stringify(n)).join("\n") + "\n");
+  return dir;
+}
+
+const cq4 = (rs: CheckResult[]) => rs.find((r) => r.id === "cq.4mz6a9")!;
+
+test("an explicit direction is relative to the slot named, as in okb cq check, even for an inverse slot", async () => {
+  // produces is the inverse of maker: "out" of produces is Winery -> Wine, which the tool reads as direction "in".
+  const out = await results(wineWithAnswer({ query: { traverse: { from: "Chateau Morgon", slot: "produces", direction: "out" } }, expect: ["Chateau Morgon Beaujolais"] }));
+  assert.equal(cq4(out).status, "pass", describeResult(cq4(out)));
+  // "in" on produces reads Wine -> Winery.
+  const back = await results(wineWithAnswer({ query: { traverse: { from: "Chateau Morgon Beaujolais", slot: "produces", direction: "in" } }, expect: ["Chateau Morgon"] }));
+  assert.equal(cq4(back).status, "pass", describeResult(cq4(back)));
+  // The stored slot itself is unchanged, and an omitted direction still means the slot's own.
+  const stored = await results(wineWithAnswer({ query: { traverse: { from: "Chateau Morgon Beaujolais", slot: "maker", direction: "out" } }, expect: ["Chateau Morgon"] }));
+  assert.equal(cq4(stored).status, "pass", describeResult(cq4(stored)));
+});
+
+test("when both ends of a link are starting points, the far end is the one the traversal reached", async () => {
+  // Reading produces backwards through its declared inverse prints "Winery —produces→ Wine"; the wine is the far end.
+  const rs = await results(wineWithAnswer({ query: { traverse: { from: ["Chateau Morgon", "Chateau Morgon Beaujolais"], slot: "produces" } }, expect: ["Chateau Morgon Beaujolais"] }));
+  assert.equal(cq4(rs).status, "pass", describeResult(cq4(rs)));
+  assert.deepEqual(cq4(rs).actual, ["Chateau Morgon Beaujolais"]);
+  const stored = await results(wineWithAnswer({ query: { traverse: { from: ["Chateau Morgon", "Chateau Morgon Beaujolais"], slot: "maker" } }, expect: ["Chateau Morgon"] }));
+  assert.deepEqual(cq4(stored).actual, ["Chateau Morgon"]);
 });
