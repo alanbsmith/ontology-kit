@@ -1,0 +1,137 @@
+import assert from "node:assert/strict";
+import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, realpathSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { test } from "node:test";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { z } from "zod";
+import { createServer } from "../src/server.ts";
+import { listSkills, main } from "../src/skills-cli.ts";
+import { LUMEN, lumen, tempDir } from "./helpers.ts";
+
+const BUNDLED = path.join(import.meta.dirname, "..", "skills");
+
+/** Runs `okb-mcp skills ...` in-process and returns what it printed. */
+async function skills(args: string[], env: Record<string, string | undefined> = {}) {
+  const out: string[] = [];
+  const err: string[] = [];
+  const log = console.log;
+  const error = console.error;
+  const saved = Object.fromEntries(Object.keys(env).map((k) => [k, process.env[k]]));
+  Object.assign(process.env, env);
+  console.log = (...a) => void out.push(a.join(" "));
+  console.error = (...a) => void err.push(a.join(" "));
+  try {
+    const code = await main(args);
+    return { code, out: out.join("\n"), err: err.join("\n") };
+  } finally {
+    console.log = log;
+    console.error = error;
+    for (const [k, v] of Object.entries(saved)) if (v === undefined) delete process.env[k];
+    else process.env[k] = v;
+  }
+}
+
+test("lists the bundled skill alone, and with a KB also the KB's own, labeled", async () => {
+  const bare = await skills([]);
+  assert.equal(bare.code, 0);
+  assert.match(bare.out, /^query-kb \(bundled\): 1 file, /);
+  assert.doesNotMatch(bare.out, /from the KB/);
+
+  const withKb = await skills([LUMEN]);
+  assert.equal(withKb.code, 0);
+  assert.match(withKb.out, /^choosing-a-component \(from the KB\): 2 files, /m);
+  assert.match(withKb.out, /query-kb \(bundled\)/);
+  assert.match(withKb.out, /instructions its author wrote/);
+});
+
+test("--json prints the listing, and its digests are the ones skills/list returns", async () => {
+  const r = await skills([LUMEN, "--json"]);
+  const data = JSON.parse(r.out) as { skills: ReturnType<typeof listSkills> };
+  assert.deepEqual(data.skills.map((s) => [s.name, s.source]), [["choosing-a-component", "kb"], ["query-kb", "bundled"]]);
+
+  const server = createServer(lumen(), { skills: { kb: LUMEN } });
+  const client = new Client({ name: "t", version: "0" });
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  await Promise.all([server.connect(a), client.connect(b)]);
+  const Result = z.looseObject({ skills: z.array(z.looseObject({ frontmatter: z.looseObject({ name: z.string() }), resources: z.array(z.looseObject({ uri: z.string(), digest: z.string(), size: z.number() })) })) });
+  const served = Result.parse(await client.request({ method: "skills/list", params: {} }, Result));
+  for (const s of data.skills) {
+    const entry = served.skills.find((x) => x.frontmatter.name === s.name)!;
+    assert.deepEqual(s.resources!.map((f) => [`skill://${s.name}/${f.path}`, f.digest, f.size]), entry.resources.map((f) => [f.uri, f.digest, f.size]));
+    assert.equal(s.digest, entry.resources.find((f) => f.uri === `skill://${s.name}/SKILL.md`)!.digest);
+    assert.equal(s.files, entry.resources.length);
+  }
+});
+
+test("a broken KB skill is listed with its reason, exits 1, and doesn't hide the others", async () => {
+  const kb = tempDir("okb-mcp-skills-cli-");
+  cpSync(LUMEN, kb, { recursive: true });
+  mkdirSync(path.join(kb, "skills", "broken"));
+  writeFileSync(path.join(kb, "skills", "broken", "SKILL.md"), "no frontmatter\n");
+  const r = await skills([kb]);
+  assert.equal(r.code, 1);
+  assert.match(r.out, /^broken \(from the KB\): invalid\. .*frontmatter/m);
+  assert.match(r.out, /^query-kb \(bundled\)/m);
+  const json = JSON.parse((await skills([kb, "--json"])).out) as { skills: { name: string; error?: string }[] };
+  assert.ok(json.skills.find((s) => s.name === "broken")!.error);
+});
+
+test("install links by default, is a no-op the second time, and --copy replaces the link", async () => {
+  const dir = tempDir("okb-mcp-skills-dir-");
+  const first = await skills(["install", "--dir", dir]);
+  assert.equal(first.code, 0);
+  assert.match(first.out, /query-kb: linked/);
+  const target = path.join(dir, "query-kb");
+  assert.ok(lstatSync(target).isSymbolicLink());
+  assert.equal(realpathSync(target), realpathSync(path.join(BUNDLED, "query-kb")));
+  assert.match((await skills(["install", "--dir", dir])).out, /query-kb: already linked/);
+  assert.equal((await skills(["status", "--dir", dir])).code, 0);
+
+  const copy = await skills(["install", "--copy", "--dir", dir]);
+  assert.match(copy.out, /query-kb: copied \(replaced linked to this package/);
+  assert.ok(!lstatSync(target).isSymbolicLink());
+  assert.equal(readFileSync(path.join(target, "SKILL.md"), "utf8"), readFileSync(path.join(BUNDLED, "query-kb", "SKILL.md"), "utf8"));
+  assert.match((await skills(["install", "--copy", "--dir", dir])).out, /already copied/);
+});
+
+test("install refuses a foreign or edited folder without --force, changing nothing, and replaces it with --force", async () => {
+  const dir = tempDir("okb-mcp-skills-dir-");
+  mkdirSync(path.join(dir, "query-kb"));
+  writeFileSync(path.join(dir, "query-kb", "mine.txt"), "mine");
+  const refused = await skills(["install", "--dir", dir]);
+  assert.equal(refused.code, 2);
+  assert.match(refused.err, /Nothing was changed/);
+  assert.ok(existsSync(path.join(dir, "query-kb", "mine.txt")));
+  assert.equal((await skills(["status", "--dir", dir])).code, 1);
+
+  assert.match((await skills(["install", "--dir", dir, "--force"])).out, /query-kb: linked/);
+  assert.ok(lstatSync(path.join(dir, "query-kb")).isSymbolicLink());
+
+  // An edited copy at the right version is refused too; an older copy is replaced without --force.
+  const copies = tempDir("okb-mcp-skills-dir-");
+  await skills(["install", "--copy", "--dir", copies]);
+  const md = path.join(copies, "query-kb", "SKILL.md");
+  writeFileSync(md, `${readFileSync(md, "utf8")}\nedited\n`);
+  assert.equal((await skills(["install", "--copy", "--dir", copies])).code, 2);
+  writeFileSync(md, readFileSync(md, "utf8").replace(/\*\*Version [^*]+\.\*\*/, "**Version 0.0.1.**"));
+  assert.match((await skills(["status", "--dir", copies])).out, /out of date/);
+  assert.match((await skills(["install", "--copy", "--dir", copies])).out, /copied \(replaced a copy at version 0\.0\.1/);
+});
+
+test("OKB_SKILLS_DIR sets the folder, and --dir wins over it", async () => {
+  const fromEnv = tempDir("okb-mcp-skills-env-");
+  const r = await skills(["install"], { OKB_SKILLS_DIR: fromEnv });
+  assert.ok(lstatSync(path.join(fromEnv, "query-kb")).isSymbolicLink());
+  assert.ok(r.out.includes(realpathSync(fromEnv)) || r.out.includes(fromEnv));
+  const other = tempDir("okb-mcp-skills-dir-");
+  await skills(["install", "--dir", other], { OKB_SKILLS_DIR: fromEnv });
+  assert.equal(readlinkSync(path.join(other, "query-kb")), path.join(BUNDLED, "query-kb"));
+});
+
+test("usage errors: an unknown flag for the form, extra arguments", async () => {
+  assert.equal((await skills(["install", "--json"])).code, 2);
+  assert.equal((await skills(["install", "extra"])).code, 2);
+  assert.equal((await skills([LUMEN, "--copy"])).code, 2);
+  assert.equal((await skills(["--help"])).code, 0);
+});

@@ -46,6 +46,8 @@ export interface Skill {
 
 /** The folder of the skills this package bundles. Both `src/` and `dist/` sit one level below the package root. */
 const BUNDLED = new URL("../skills", import.meta.url);
+/** The same folder as a path. */
+export const BUNDLED_SKILLS_DIR = fileURLToPath(BUNDLED);
 
 /** Every file under a folder, as paths relative to it with `/` separators, sorted by code point so the order never varies. */
 function walk(dir: string, rel = ""): string[] {
@@ -145,7 +147,7 @@ export function kbSkillNames(kbRoot: string): string[] {
  * a skill that is read is invalid or two share a name.
  */
 export function loadSkills(set: "bundled" | { kb: string } = "bundled"): Skill[] {
-  const bundled = loadFolder(fileURLToPath(BUNDLED));
+  const bundled = loadFolder(BUNDLED_SKILLS_DIR);
   const own = typeof set === "object" ? loadFolder(path.join(set.kb, KB_SKILLS_FOLDER)) : [];
   const seen = new Set(bundled.map((s) => s.name));
   for (const s of own) {

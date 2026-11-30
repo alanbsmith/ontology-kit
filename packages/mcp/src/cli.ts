@@ -13,10 +13,20 @@ import { EVIDENCE_MODES, type Evidence } from "./tools.ts";
 // `okb-mcp check <folder>` asks the competency questions through the tools instead of starting the server.
 if (process.argv[2] === "check") process.exit(await (await import("./check-cli.ts")).main(process.argv.slice(3)));
 
+// `okb-mcp skills [<folder>]`, `okb-mcp skills install` and `okb-mcp skills status` list, install and check the skills.
+if (process.argv[2] === "skills") process.exit(await (await import("./skills-cli.ts")).main(process.argv.slice(3)));
+
 const USAGE = `Usage: okb-mcp <ontology-folder> [--quotes full|locator|none] [--include-unverified] [--read-source] [--skills none|bundled|all]
                       [--snapshot-id <id> --snapshot-version <version>]
 
 Serves an okb ontology (the folder with okb.json, nodes.jsonl and edges.jsonl) over MCP on stdio.
+
+Other commands:
+  okb-mcp check <ontology-folder>      ask the competency questions through the tools
+  okb-mcp skills [<ontology-folder>]   list the skills the server can serve
+  okb-mcp skills install               install the bundled skills into a skills folder
+  okb-mcp skills status                check the installed skills against the bundled ones
+Run one with --help for its options.
 
   --quotes full      show each rule's verbatim source quote and where it came from (default)
   --quotes locator   show only where it came from: document, heading, line, link

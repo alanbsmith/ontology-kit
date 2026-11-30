@@ -212,6 +212,17 @@ describe("published packages", { skip: SKIP }, () => {
     assert.doesNotMatch(out, /: fail|can't/);
   });
 
+  it("lists and installs the bundled skills through the installed okb-mcp", () => {
+    const bin = join(install, "node_modules", ".bin", "okb-mcp");
+    const listed = run(bin, ["skills"], install);
+    assert.match(listed, /^query-kb \(bundled\): 1 file, /m);
+    const skillsDir = join(work, "installed-skills");
+    const out = run(bin, ["skills", "install", "--copy", "--dir", skillsDir], install);
+    assert.match(out, /query-kb: copied/);
+    assert.ok(existsSync(join(skillsDir, "query-kb", "SKILL.md")));
+    assert.match(run(bin, ["skills", "status", "--dir", skillsDir], install), /query-kb: up to date/);
+  });
+
   it("explains how to read a PDF when pdfjs-dist is not installed", () => {
     const pkgDir = join(install, "node_modules", "@ontology-kit", "okb");
     writeFileSync(join(install, "fake.pdf"), "not really a pdf");

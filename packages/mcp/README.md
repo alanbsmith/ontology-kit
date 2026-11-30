@@ -81,6 +81,29 @@ From code, `createServer(ontology, { skills })` takes `"none"`, `"bundled"` (the
 
 The extension is new and the SDK this package builds on (`@modelcontextprotocol/sdk` 1.x) doesn't implement it yet. The server adds the methods itself on the protocol the SDK speaks, in the result shapes the extension defines, so a host that has the extension finds them after the usual `initialize`. Hosts that follow the extension's newer, stateless protocol revision (`server/discover`) need an SDK that speaks it.
 
+## See and install the skills
+
+`okb-mcp skills` lists the skills the server can serve, so you can see them before you turn anything on:
+
+```bash
+okb-mcp skills                          # the bundled skills
+okb-mcp skills path/to/ontology-folder  # also the KB's own, labeled "from the KB"
+okb-mcp skills path/to/ontology-folder --json
+```
+
+For each skill it prints the name, where it comes from, the file count, the size, the SHA-256 digest of `SKILL.md` and the description. The numbers come from the loader the server uses, so the digests match what `skills/list` returns (`--json` also lists every file's digest and size). The KB's own skills are instructions its author wrote, and the server serves them only with `--skills all`. A skill that fails the server's checks is listed with the reason, and the command exits with code 1.
+
+For a host that doesn't support the skills extension, `okb-mcp skills install` puts the bundled skills (today `query-kb`) where Claude Code and Cursor load them from. It never installs a KB's own skills.
+
+```bash
+okb-mcp skills install                  # link into ~/.claude/skills
+okb-mcp skills install --copy           # copy instead of linking
+okb-mcp skills install --dir ~/.cursor/skills
+okb-mcp skills status                   # installed, and does the version match?
+```
+
+The folder is `--dir`, else `$OKB_SKILLS_DIR`, else `~/.claude/skills`, as for `okb skills install`. A link keeps the skill current when you update the package; `--copy` needs a second run after an update. Installing again does nothing when the skill is already in place, and replaces a link to another install or a copy at another version. It refuses a folder that isn't this package's skill, or a copy you edited, and changes nothing, unless you add `--force`. `status` compares the `**Version X.Y.Z.**` line and exits with code 1 when a skill is missing or out of date. `okb skills install` doesn't install `query-kb`, because okb doesn't depend on this package.
+
 ## Check competency questions through the tools
 
 `okb cq answer` stores the answer a competency question should get. `okb cq check` tests those answers against the files. `okb-mcp check` tests them through the server:
