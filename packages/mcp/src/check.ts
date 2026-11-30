@@ -18,7 +18,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { checkQuery, OkbError, type CompetencyQuestionNode, type Ontology } from "@ontology-kit/reader";
 import { OkbMcpError } from "./errors.ts";
-import { classesOf, displayName, relNames, resolve, resolveRelationship, squash } from "./graph.ts";
+import { classesOf, displayName, relNames, resolve, splitValues, resolveRelationship, squash } from "./graph.ts";
 import { createServer } from "./server.ts";
 
 export type MatchMode = "exact" | "includes";
@@ -200,7 +200,7 @@ async function viaGetProperty(ont: Ontology, call: CallTool, q: { from: string |
     } else {
       value = /^[^:]*: (.*?)(?: \(from [^)]*\))?$/.exec(line)?.[1];
     }
-    if (value !== undefined) names.push(...value.split(", "));
+    if (value !== undefined) names.push(...splitValues(value));
   }
   return { tool: "get", names: [...new Set(names)] };
 }

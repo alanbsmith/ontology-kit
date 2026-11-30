@@ -251,6 +251,43 @@ export function resolveRelationship(ont: Ontology, ref: string): { slot: OkbNode
   throw new OkbMcpError(`No relationship called "${ref}". Relationships in this ontology: ${known || "none"}.`);
 }
 
+// Property values as text -----------------------------------------------
+
+/** One value of a property as the `get` tool prints it. Text that would read as a list or as a quote is written as a JSON string, so ordinary values keep their plain form. */
+function valueText(v: unknown): string {
+  if (typeof v === "string") return v.includes(", ") || v.startsWith('"') ? JSON.stringify(v) : v;
+  if (v && typeof v === "object") return JSON.stringify(v);
+  return String(v);
+}
+
+/** A property's value or values, comma-separated, for `get`. `splitValues` is its inverse. */
+export function showValues(value: unknown): string {
+  return (Array.isArray(value) ? value : [value]).map(valueText).join(", ");
+}
+
+/** The values in `text` as `showValues` wrote them: split on ", " outside quoted strings. */
+export function splitValues(text: string): string[] {
+  const out: string[] = [];
+  let i = 0;
+  while (i <= text.length) {
+    const quoted = /^"(?:[^"\\]|\\.)*"(?=, |$)/.exec(text.slice(i))?.[0];
+    let token: string;
+    if (quoted !== undefined) {
+      token = JSON.parse(quoted) as string;
+      i += quoted.length;
+    } else {
+      const next = text.indexOf(", ", i);
+      const end = next === -1 ? text.length : next;
+      token = text.slice(i, end);
+      i = end;
+    }
+    out.push(token);
+    if (i >= text.length) break;
+    i += 2; // the ", "
+  }
+  return out;
+}
+
 // Rules and provenance --------------------------------------------------
 
 export interface Citation {

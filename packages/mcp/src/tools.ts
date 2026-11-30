@@ -5,7 +5,7 @@ import {
 import { OkbMcpError } from "./errors.ts";
 import {
   ancestors, asStrings, bag, byName, children, citationsFor, classesOf, descendants, describeRule, displayName, instancesOf,
-  parents, propertyValues, relationshipSlots, relationshipsOf, relNames, resolve, resolveRelationship, rulesGoverning, slotsOf, squash,
+  parents, propertyValues, relationshipSlots, showValues, relationshipsOf, relNames, resolve, resolveRelationship, rulesGoverning, slotsOf, squash,
   type Citation, type RelationshipEnd,
 } from "./graph.ts";
 
@@ -407,7 +407,7 @@ function getClass(ont: Ontology, c: OkbNode, evidence: Evidence): string {
       out.push(
         `  ${s.name}${values.length ? `: ${values.join(" | ")}` : s.valueType ? ` (${s.valueType})` : ""}` +
           `${s.default !== undefined ? `, default ${show(s.default)}` : ""}` +
-          `${fixed ? `, always ${show(fixed.value)}` : ""}` +
+          `${fixed ? `, always ${showValues(fixed.value)}` : ""}` +
           `${from.id !== c.id ? ` (inherited from ${displayName(from)})` : ""}` +
           `${s.description ? ` — ${clip(String(s.description), 90)}` : ""}`,
       );
@@ -447,7 +447,7 @@ function getInstance(ont: Ontology, n: OkbNode, evidence: Evidence): string {
   const props = propertyValues(ont, n);
   if (props.length) {
     out.push("", "Properties:");
-    for (const p of props) out.push(`  ${bag(p.slot).name}: ${show(p.value)}${p.inheritedFrom ? ` (from ${displayName(p.inheritedFrom)})` : ""}`);
+    for (const p of props) out.push(`  ${bag(p.slot).name}: ${showValues(p.value)}${p.inheritedFrom ? ` (from ${displayName(p.inheritedFrom)})` : ""}`);
   }
   const rels = relationshipsOf(ont, n);
   if (rels.length) {

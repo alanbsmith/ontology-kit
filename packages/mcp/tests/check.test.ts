@@ -3,9 +3,10 @@ import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
+import type { OkbNode } from "@ontology-kit/reader";
 import { checkQuestionsThroughServer, describeResult, type CheckResult } from "../src/check.ts";
 import { loadForServing } from "../src/serving.ts";
-import { LUMEN, WINE, tempDir } from "./helpers.ts";
+import { LUMEN, WINE, syntheticData, tempDir, writeFolder } from "./helpers.ts";
 
 const CLI = path.join(import.meta.dirname, "..", "src", "cli.ts");
 
@@ -141,4 +142,21 @@ test("when both ends of a link are starting points, the far end is the one the t
   assert.deepEqual(cq4(rs).actual, ["Chateau Morgon Beaujolais"]);
   const stored = await results(wineWithAnswer({ query: { traverse: { from: ["Chateau Morgon", "Chateau Morgon Beaujolais"], slot: "maker" } }, expect: ["Chateau Morgon"] }));
   assert.deepEqual(cq4(stored).actual, ["Chateau Morgon"]);
+});
+
+test("a property value with a comma in it is one answer, and a list of values is still several", async () => {
+  const { nodes, edges } = syntheticData();
+  const rec = (id: string) => nodes.find((n) => n.id === id) as unknown as Record<string, unknown>;
+  rec("i.tides")!.values = { "s.genre": "ACME, Inc.", "s.tags": ["a, b", "plain", 'say "hi"'] };
+  nodes.push(
+    ...([
+    { type: "Slot", id: "s.tags", name: "tags", valueType: "String", cardinality: "multiple" },
+    { type: "CompetencyQuestion", id: "cq.1", text: "genre?", createdAt: "2026-01-01T00:00:00Z", answer: { query: { traverse: { from: "Tides", slot: "genre" } }, expect: ["ACME, Inc."] } },
+    { type: "CompetencyQuestion", id: "cq.2", text: "tags?", createdAt: "2026-01-01T00:00:01Z", answer: { query: { traverse: { from: "Tides", slot: "tags" } }, expect: ["a, b", "plain", 'say "hi"'] } },
+  ] as unknown as OkbNode[]),
+  );
+  edges.push({ from: "c.book", type: "HAS_SLOT", to: "s.genre" }, { from: "c.book", type: "HAS_SLOT", to: "s.tags" });
+  const rs = await results(writeFolder(nodes, edges));
+  assert.deepEqual(rs.map((r) => r.status), ["pass", "pass"], rs.map(describeResult).join("\n"));
+  assert.deepEqual(rs[0]!.actual, ["ACME, Inc."]);
 });
