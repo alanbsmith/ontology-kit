@@ -21,7 +21,7 @@ Planned 2026-11-24 and 2026-11-25 with the owner. Issue statuses live on the boa
 | [0029](../decisions/0029-graph-playground-is-a-local-database.md)      | The playground is a local graph database                                     |
 | [0030](../decisions/0030-an-evaluation-runner-for-goal-6.md)           | An evaluation runner for goal 6                                              |
 | [0031](../decisions/0031-vision-in-105-plan-in-the-brain.md)           | The vision lives in #105, the plan in the brain                              |
-| [0037](../decisions/0037-kbs-interoperate-across-teams.md)             | KBs interoperate across teams; #31 covers extension (proposed)               |
+| [0037](../decisions/0037-kbs-interoperate-across-teams.md)             | KBs interoperate across teams; #31 covers extension                          |
 
 ## What 1.0 means
 
@@ -53,3 +53,4 @@ Impact checks across linked KBs (#32) and combined export (#33), the rest of Str
 - 2026-11-25: GitHub updated: milestones retitled with versions, Soak milestone created, Maintaining a KB closed, issues moved, #157 to #164 created. The evaluation-runner issue (#165) followed once the owner chose a generic name.
 - 2026-11-25: #105 found stale; vision and plan split between #105 and the brain (decision 0031). The owner reviewed the #105 edit, and it was published after #173 merged.
 - 2026-11-28: decision 0037 proposed: KBs built by different teams interoperate, KB versions stay separate from okb's, and #31 grows to cover extension. Four open questions added.
+- 2026-11-29: decision 0037 accepted by the owner. It was numbered 0033 until a clash with the interrupted-save decision was fixed.
