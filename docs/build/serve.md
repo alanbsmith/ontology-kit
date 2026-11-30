@@ -158,7 +158,7 @@ For a host without the extension, install `query-kb` into the folder where it lo
 npx @ontology-kit/mcp skills install --copy
 ```
 
-A link points into the package's folder, and `npx` keeps that folder in a cache it may clear, so run with `npx` only with `--copy`. With the package installed (`npm install -g @ontology-kit/mcp`, which puts `okb-mcp` on your path), `okb-mcp skills install` links the skill into `~/.claude/skills` instead, so updating the package updates the skill. `--copy` copies it, or `--dir <folder>` to use another folder, such as `~/.cursor/skills`. `npx @ontology-kit/mcp skills status` (or `okb-mcp skills status`) checks that the installed version matches. This installs only the bundled skills, never a KB's own, so a skill an author wrote is never put in your folder without you copying it there yourself.
+A link points into the package's folder, and a one-off run from the package name keeps that folder in a cache that may be cleared, so add `--copy` when you install that way. With the package installed (`npm install -g @ontology-kit/mcp`, which puts `okb-mcp` on your path), `okb-mcp skills install` links the skill into `~/.claude/skills` instead, so updating the package updates the skill. `--copy` copies it, or `--dir <folder>` to use another folder, such as `~/.cursor/skills`. `npx @ontology-kit/mcp skills status` (or `okb-mcp skills status`) checks that the installed version matches. This installs only the bundled skills, never a KB's own, so a skill an author wrote is never put in your folder without you copying it there yourself.
 
 ## Competency questions as checks
 
