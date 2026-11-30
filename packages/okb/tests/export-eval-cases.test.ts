@@ -87,4 +87,13 @@ describe("eval cases", () => {
     assert.equal(r.status, 2);
     assert.match(r.err, /doesn't take --no-rules/);
   });
+
+  it("refuses a KB that names a version but has no manifest.json, instead of writing a null id", () => {
+    const dir = join(tmp, "no-manifest");
+    mkdirSync(dir);
+    for (const f of ["okb.json", "nodes.jsonl", "edges.jsonl"]) cpSync(join(ESPRESSO, f), join(dir, f));
+    const manifest = JSON.parse(readFileSync(join(dir, "okb.json"), "utf8"));
+    writeFileSync(join(dir, "okb.json"), JSON.stringify({ ...manifest, version: "2.0.0" }));
+    assert.throws(() => exportEvalCases(Ontology.load(dir)), /no manifest\.json|There is no manifest\.json/i);
+  });
 });

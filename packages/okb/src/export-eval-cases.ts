@@ -6,7 +6,6 @@
  * that has no answer to compare with. The file names the KB and its released version, so a runner can
  * serve that release and check it served the right one. It reads the ontology and never writes it.
  */
-import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { OkbError, type CompetencyQuestionNode, type Ontology } from "@ontology-kit/reader";
 import { MANIFEST_FILE, readReleaseManifest, verifyRelease } from "./release.ts";
@@ -48,7 +47,8 @@ export function exportEvalCases(ont: Ontology): EvalCases {
   const version = ont.manifest.version ?? null;
   const manifestFile = join(ont.root, MANIFEST_FILE);
   let id: string | null = null;
-  if (version && existsSync(manifestFile)) {
+  if (version) {
+    // A KB that names a version must have the release's manifest: verifyRelease throws when it is missing.
     const v = verifyRelease(ont.root);
     if (!v.ok) throw new OkbError(`The folder has changed since release ${version} (${v.problems[0]}), so cases exported now would name a version the files don't match. Cut a release first (okb release <version>), then export.`);
     id = readReleaseManifest(manifestFile).id;
