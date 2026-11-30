@@ -334,3 +334,18 @@ test("the tool is served only with --read-source", async () => {
   assert.deepEqual([on.read, on.count], [true, 6]);
   assert.match(on.text, /^Modal, lines \d+-\d+ \(Usage\):/);
 });
+
+test("an ambiguous heading lists a bounded number of matches, not every one", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "okb-mcp-source-"));
+  try {
+    writeFileSync(path.join(dir, "many.md"), Array.from({ length: 80 }, (_, i) => `## Notes\n\ntext ${i}\n`).join("\n"));
+    const ont = Ontology.fromData(
+      [{ type: "Ontology", id: "ontology", name: "T" }, { type: "Source", id: "src.many", title: "Many", localPath: "many.md" }] as unknown as OkbNode[],
+      [],
+    );
+    assert.throws(() => readSource(ont, dir, { source: "Many", heading: "Notes" }), (e) =>
+      e instanceof OkbMcpError && /matches 80 headings/.test(e.message) && /60 more/.test(e.message) && e.message.split("\n").length <= 25);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

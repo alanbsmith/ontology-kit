@@ -94,6 +94,9 @@ function isDataFile(realRoot: string, file: string): boolean {
 }
 
 /** `root` is the ontology folder: a source's `localPath` is relative to it. */
+/** The most headings an "ambiguous heading" error lists, so a document with many repeats can't flood the reply. */
+const MAX_LISTED_HEADINGS = 20;
+
 export function readSource(ont: Ontology, root: string, args: ReadSourceArgs, maxChars = DEFAULT_MAX_CHARS): string {
   const src = resolve(ont, args.source, ["Source"]);
   const title = displayName(src);
@@ -148,7 +151,8 @@ export function readSource(ont: Ontology, root: string, args: ReadSourceArgs, ma
       throw new OkbMcpError(`No heading "${args.heading}" in ${title}. Headings:\n${outline()}`);
     }
     if (hits.length > 1) {
-      const list = hits.map((h) => `  ${h.path.join(" › ")} (line ${h.line})`).join("\n");
+      const shown = hits.slice(0, MAX_LISTED_HEADINGS).map((h) => `  ${h.path.join(" › ")} (line ${h.line})`);
+      const list = [...shown, ...(hits.length > shown.length ? [`  … ${hits.length - shown.length} more`] : [])].join("\n");
       throw new OkbMcpError(`"${args.heading}" matches ${hits.length} headings in ${title}; give a longer path or use lines:\n${list}`);
     }
     const h = hits[0]!;
