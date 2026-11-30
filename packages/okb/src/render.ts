@@ -617,6 +617,12 @@ export function renderExportWritten(out: string, g: { nodes: unknown[]; relation
   return [`Wrote ${where}: ${g.nodes.length} nodes, ${g.relationships.length} relationships (${fmt}).`, ...g.notes.map((n) => c.dim("  " + n))];
 }
 
+/** `okb export --format eval-cases` written to a file. */
+export function renderEvalCasesWritten(out: string, e: { kb: { version: string | null }; cases: unknown[]; skipped: { number: number }[]; notes: string[] }): string[] {
+  const skipped = e.skipped.length ? `, skipped ${e.skipped.length} with no stored answer (${e.skipped.map((s) => s.number).join(", ")})` : "";
+  return [`Wrote ${out}: ${e.cases.length} eval cases${e.kb.version ? ` from release ${e.kb.version}` : ""}${skipped}.`, ...e.notes.map((n) => c.dim("  " + n))];
+}
+
 /** `okb query` as text: one line per hit, the kind in a heading. */
 export function renderQueryResult(ont: Ontology, r: QueryResult): string[] {
   if (!r.hits.length) return [c.dim(`No ${r.kind} results.`)];

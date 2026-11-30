@@ -3,7 +3,8 @@ import { type Command, opt } from "../command-table.ts";
 import { OkbError, query, type DesignDecisionNode } from "@ontology-kit/reader";
 import * as ops from "../ops.ts";
 import { buildReview } from "../review.ts";
-import { mermaid, renderDecisions, renderQueryResult, renderChangeSetWritten, renderDiagramWritten, renderExportWritten, renderReview, renderWrote } from "../render.ts";
+import { mermaid, renderDecisions, renderQueryResult, renderChangeSetWritten, renderDiagramWritten, renderEvalCasesWritten, renderExportWritten, renderReview, renderWrote } from "../render.ts";
+import { exportEvalCases } from "../export-eval-cases.ts";
 import { docs, exportOntology, reviewData } from "../workflows.ts";
 
 const { str, strs, bool } = opt;
@@ -102,14 +103,14 @@ export const reviewing: Command[] = [
   {
     name: "export",
     group: "Reviewing and sharing",
-    summary: "write JSON, openCypher or bulk-load CSV",
-    description: "Writes the ontology as JSON, as openCypher, or as CSV files for the Neo4j and Neptune bulk loaders (okb writes files and never connects to a database). Instances become nodes labeled with their classes.",
+    summary: "write JSON, openCypher, CSV or eval cases",
+    description: "Writes the ontology as JSON, as openCypher, or as CSV files for the Neo4j and Neptune bulk loaders (okb writes files and never connects to a database). Instances become nodes labeled with their classes. `--format eval-cases` writes the competency questions as cases for an evaluation runner instead.",
     forms: [
       {
         description: "Prints the export, or writes it to a file.",
-        examples: ["okb export --format cypher --out wine.cypher", "okb export --format neo4j-csv --out wine-neo4j", "okb export --format cypher --since 1.0.0 --out wine-1.1.0.cypher"],
+        examples: ["okb export --format cypher --out wine.cypher", "okb export --format neo4j-csv --out wine-neo4j", "okb export --format cypher --since 1.0.0 --out wine-1.1.0.cypher", "okb export --format eval-cases --out eval-cases.json"],
         args: [
-          ["--format", "json, cypher, neo4j-csv or neptune-csv", "The output format. Defaults to json. The two CSV formats are bulk-loader files (`neo4j-admin database import`, Neptune bulk loader) and write several files into the folder --out names."],
+          ["--format", "json, cypher, neo4j-csv, neptune-csv or eval-cases", "The output format. Defaults to json. `eval-cases` writes one JSON file of cases, one per competency question that has a stored answer (`okb cq answer`), with the question, the expected names, the nodes it needs, the stored query and the released version (`okb release`) the cases came from; questions with no stored answer are listed under `skipped`, and no other flag applies. The two CSV formats are bulk-loader files (`neo4j-admin database import`, Neptune bulk loader) and write several files into the folder --out names."],
           ["--out", "path", "Write to this file instead of printing. For neo4j-csv and neptune-csv it is a folder, which is required."],
           ["--style", "batched or simple", "For cypher: batched (default) is a constraint plus UNWIND/MERGE batches you can load again; simple is one readable CREATE per node and edge, for an empty database."],
           ["--since", "release or git ref", "For cypher: write a change set instead of a full load. It moves a database loaded from that earlier release to this folder's release: MERGE for what was added or changed, removed properties, DETACH DELETE for removed nodes and deletes for removed relationships, behind a guard that stops before changing anything unless the database's (:OkbRelease) node holds that version. The folder must be at its latest release (`okb release`). Use the same flags as the full export."],
@@ -122,6 +123,17 @@ export const reviewing: Command[] = [
         cheat: { example: "okb export --format cypher --out wine.cypher", description: "Export for a graph database" },
         run: (ctx) => {
           const o = ctx.opts;
+          if (o.format === "eval-cases") {
+            const extra = (["style", "since", "with-schema", "no-inherited", "no-rules", "include-unverified"] as const).filter((k) => o[k] !== undefined && o[k] !== false);
+            if (extra.length) throw new OkbError(`--format eval-cases doesn't take ${extra.map((k) => "--" + k).join(", ")}.`);
+            const cases = exportEvalCases(ctx.load());
+            const text = JSON.stringify(cases, null, 2) + "\n";
+            if (o.out) {
+              ctx.write(o.out, text);
+              ctx.print(renderEvalCasesWritten(o.out, cases));
+            } else ctx.printRaw(text);
+            return;
+          }
           const { fmt, graph, text, files, changes } = exportOntology(ctx.load(), { format: o.format, out: o.out, style: o.style, since: o.since, schema: o["with-schema"], noInherited: o["no-inherited"], noRules: o["no-rules"], includeUnverified: o["include-unverified"] });
           if (o.out && files) {
             for (const [name, body] of Object.entries(files)) ctx.write(`${o.out}/${name}`, body);

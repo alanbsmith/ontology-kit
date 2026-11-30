@@ -5,7 +5,7 @@ description: Use when a subject-matter expert or a pull request reviewer has to 
 
 # Sign off on a KB
 
-**Version 2.8.0.** It should match the meta-KB version that `okb version` prints.
+**Version 2.8.1.** It should match the meta-KB version that `okb version` prints.
 
 For the person who knows the subject but may not know git, JSON or the `okb` command: a subject-matter expert (SME) whose documents an agent turned into rules, or a teammate reviewing a pull request that changes a KB. The job is to put each rule in front of them with the words it came from, get a decision, and keep a record. You run the commands. They answer questions.
 
@@ -22,7 +22,7 @@ This is a check on facts: is this rule true, and does the source say it? It is n
 
 ## Step 0: Set up
 
-1. Run `okb version`. Compare the meta-KB version with this skill's version (top of this file). If they differ, tell the person the skill or okb is out of date and offer `okb skills status`, then `okb skills install`, before going on.
+1. Run `okb version`. Compare the meta-KB version with this skill's version (top of this file). If they differ, tell the person the skill or okb is out of date and offer `okb skills status`, then `okb skills install`, before going on. `okb skills install` asks before it replaces a skill folder that is older or edited. You have no terminal to answer it, so it refuses and says what it found: show that to the user, and run it again with `--force` only after they agree (it keeps the old folder in a backup).
 2. Find the KB folder (the one with `okb.json`). Make sure you are in it and that the source documents are on disk beside it: the context views read them.
 3. Pick a scratch folder for the review pages, outside the KB folder (for example a new folder under the system temp directory). Use the same one for the whole session. Never write review pages into the KB's own `docs` folder.
 4. Ask what they are here to do, in one question: "Is this the first time you're reading what was pulled out of your documents, or are you reviewing a change someone made?" First time: Story 1. A change: Story 2. If they say they have little time, run the story and use Story 3's order.

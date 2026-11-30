@@ -1,0 +1,19 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "allowImportingTsExtensions": false,
+    "rewriteRelativeImportExtensions": true,
+    "customConditions": [],
+    "rootDir": "src",
+    "outDir": "dist",
+    "sourceMap": false,
+    "paths": {
+      "@ontology-kit/reader": [
+        "../reader/dist/index.d.ts"
+      ]
+    }
+  },
+  "include": ["src"]
+}

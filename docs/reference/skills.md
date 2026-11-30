@@ -10,6 +10,8 @@ A skill is a folder with a `SKILL.md` file that teaches Claude how to do one job
 | [ontology-maintainer](#ontology-maintainer)             | Keep an existing KB current: docs changed, a fix, a rename, a release. | [Maintain a KB with a team](../build/maintaining.md) |
 | [ontology-signoff](#ontology-signoff)                   | Confirm that a KB's rules are right: a first review, or a change.      | [Sign off on a KB](../build/sign-off.md)             |
 
+The `okb-mcp` server ships a sixth skill, `query-kb`, and serves it, and any skills a KB keeps in its own `skills/` folder, to agents through MCP. See [Serve your KB to an agent](../build/serve.md#skills).
+
 ## ontology-coach
 
 Coaches someone who has never built an ontology through the eight steps of the [method](../METHOD.md). It asks at most two questions at a time, explains each idea just before it's needed, runs the commands, and records your choices as design decisions. It leaves you with an ontology that passes `okb validate` and a record of why it looks the way it does.
@@ -40,6 +42,10 @@ Walks a subject-matter expert or a pull request reviewer through confirming that
 
 Start it by asking `I'm the subject-matter expert, help me review the KB`. See [Sign off on a KB](../build/sign-off.md) for what it asks and records, and [Maintain a KB with a team](../build/maintaining.md) for the commands it runs.
 
+## query-kb
+
+Teaches an agent to answer questions from a KB that the [MCP server](https://github.com/alanbsmith/ontology-kit/blob/main/packages/mcp/README.md) serves: call `describe_ontology` first, then `find` and `get`, follow links with `traverse`, list what must hold with `list_rules`, quote the rule and its source, read a rule's modality and caveats, and say "the KB doesn't cover this" instead of guessing. It works with whichever evidence mode the server runs in. Unlike the five above, it ships in the `@ontology-kit/mcp` package, in `packages/mcp/skills/query-kb`, at that package's version, so `okb skills install` doesn't install it. For a host that has no MCP skills support, run `okb-mcp skills install`. It works like `okb skills install`: it links the skill into `~/.claude/skills` (or `--copy`, `--dir <folder>`, `OKB_SKILLS_DIR`), and `okb-mcp skills status` checks the version. It asks before it replaces a copy, exactly as `okb skills install` does (see below). It installs only the bundled skills, never a skill a KB keeps in its own `skills/` folder.
+
 ## Install the skills
 
 The skills come in the same package as `okb`, so one command installs them all at the version that matches your okb:
@@ -61,7 +67,13 @@ okb skills install
 
 Claude Code loads skills from `~/.claude/skills/`, and Cursor reads that folder too. By default each skill is a link to the folder inside your okb install, so it stays current when okb updates. Add `--copy` to copy the folders instead (run the command again after you update okb), or `--dir <folder>` to use another skills folder, such as `~/.cursor/skills`. The `OKB_SKILLS_DIR` environment variable sets the folder as well.
 
-Installing again is safe. It replaces a link to an older okb, a broken link or an older copy. It refuses to touch a folder in that place that isn't one of okb's skills, and says what it found and that nothing changed. If you want okb to delete it and take its place, run `okb skills install --force`.
+Installing again is safe. It does nothing for a skill that is already in place (a link to this okb, or a copy identical to okb's files), and it replaces a link that points nowhere any more. For anything else that is there, such as an older or edited copy, a folder that isn't one of okb's skills or a link to somewhere else, it shows what it found, which files differ from okb's skill and what would change, and asks:
+
+```text
+Replace it? (y/N)
+```
+
+Only `y` or `yes` continues. Anything else, an empty answer or end of input leaves everything as it was and exits with code 2. A copy is replaced only after you confirm, and the old folder is kept: it is moved to a `.backup` folder next to the skills folder (`~/.claude/skills.backup/<skill>-<UTC time>/`), not into it, because Claude Code and Cursor load every folder with a `SKILL.md` and a backup inside would load twice. A replaced link needs no backup, and what it pointed to isn't touched. It asks only in a terminal. A script, a CI job or an agent has none, so there it refuses, says what it found and changes nothing, unless you pass `--force`, which replaces without asking and still keeps the backup. Every check runs before anything changes and it asks once per skill, so a "no" for any skill stops the whole run.
 
 To see what's installed and whether it matches your okb, run `okb skills status`. It exits with code 1 when a skill is missing or out of date:
 
@@ -70,7 +82,7 @@ okb skills status
 ```
 
 ```text
-Skills in /Users/you/.claude/skills  (okb meta-KB 2.8.0)
+Skills in /Users/you/.claude/skills  (okb meta-KB 2.8.1)
   ✓ build-domain-kb-from-docs  linked to this okb, version 2.6.3
   ✓ ontology-coach             linked to this okb, version 2.6.3
   ✓ ontology-maintainer        linked to this okb, version 2.6.3
@@ -95,7 +107,7 @@ okb version
 ```
 
 ```text
-okb 0.1.0 · meta-KB 2.8.0
+okb 0.1.0 · meta-KB 2.8.1
 ```
 
 Each skill checks the two numbers when it starts, and `okb skills status` checks them for you. If they differ, run `okb skills install` to refresh the skills. A skill that finds a mismatch tells you the skill or okb is out of date before it goes on. A new meta-KB version means a rule's meaning changed, or a skill's instructions did. The [changelog](../CHANGELOG.md) lists what changed in each one.

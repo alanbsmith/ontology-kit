@@ -7,7 +7,7 @@ updated: 2026-11-28
 links: ["#31", "#32", "#33", "#101", "Discussion #105", "0026-road-to-one-point-zero-guardrails.md", "0027-cross-kb-references-before-one-point-zero.md"]
 ---
 
-# 0033: KBs built with okb interoperate across teams
+# 0037: KBs built with okb interoperate across teams
 
 **Decision:** interoperability between KBs that different teams build with okb is a goal of the kit. One team can take another team's released KB and build on it at a pinned version: reference its nodes, and extend it with its own instances, subclasses and slots, so an agent that reads both sees one set of terms. For example, a design-system team releases its KB as 2.3.0, built with okb 1.2.0. A product team on okb 1.5.0 pins that release, adds its own tags as instances or subclasses of the design-system KB's `Tag` class, and validates against it.
 
