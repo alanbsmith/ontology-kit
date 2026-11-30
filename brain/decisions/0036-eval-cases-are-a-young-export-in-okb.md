@@ -7,7 +7,7 @@ updated: 2026-11-29
 links: ["#165", "#94", "#97", "#98", "0030-an-evaluation-runner-for-goal-6.md", "0034-one-read-only-query-layer-in-the-reader.md", "packages/okb/src/export-eval-cases.ts"]
 ---
 
-# 0035: Eval cases are a young export in okb
+# 0036: Eval cases are a young export in okb
 
 **Decision:** an eval case is one competency question that has a stored answer ([0030](0030-an-evaluation-runner-for-goal-6.md) says what the runner is for). `okb export --format eval-cases` writes the cases as one JSON file.
 

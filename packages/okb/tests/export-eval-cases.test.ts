@@ -1,4 +1,4 @@
-// okb export --format eval-cases (issue #165, decision 0035): shape, skipped questions, the pinned release.
+// okb export --format eval-cases (issue #165, decision 0036): shape, skipped questions, the pinned release.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";

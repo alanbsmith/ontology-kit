@@ -125,7 +125,7 @@ These are not promised, and may change in any release: the text output of the MC
 
 ### Eval cases
 
-`okb export --format eval-cases` writes the questions that have a stored answer as cases for an evaluation runner (decision 0035). It is a young format: it may change in any release before 1.0, and the `format` string (`okb-eval-cases/1`) is how a reader tells versions apart.
+`okb export --format eval-cases` writes the questions that have a stored answer as cases for an evaluation runner (decision 0036). It is a young format: it may change in any release before 1.0, and the `format` string (`okb-eval-cases/1`) is how a reader tells versions apart.
 
 ```json
 {

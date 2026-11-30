@@ -1,6 +1,6 @@
 /**
  * `okb export --format eval-cases`: the competency questions as cases an evaluation runner can load
- * (decision 0035). A case is a question, the names a correct answer holds, the nodes the question needs
+ * (decision 0036). A case is a question, the names a correct answer holds, the nodes the question needs
  * (the facts a correct answer should retrieve) and the stored query that produces the names. A question
  * with no stored answer isn't a case: it is listed under `skipped`, so a runner never scores a question
  * that has no answer to compare with. The file names the KB and its released version, so a runner can
