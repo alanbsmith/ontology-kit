@@ -1,7 +1,7 @@
 /**
  * The tutorial engine. A tutorial is a folder of markdown sources, `examples/<name>/tutorial-src/N-slug.md`:
  * plain prose, plus code blocks tagged `okb` that hold only commands. The engine runs every command, in
- * file order, with the real CLI, and writes:
+ * file order, with the real CLI (in this process, through `src/main.ts`), and writes:
  *
  *   examples/<name>/tutorial/N-slug.md       each source with every `okb` block replaced by a `bash` block of the
  *                                            commands and a `text` block of the output okb printed, so a reader
@@ -25,14 +25,14 @@
  * `okb init <folder>` runs from the example's parent folder (so the folder name is the example's name);
  * every other command runs inside the example folder.
  */
-import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { format } from "node:util";
 import { Ontology } from "@ontology-kit/reader";
 
 const ROOT = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
-const CLI = join(ROOT, "src", "cli.ts");
+const MAIN = join(ROOT, "src", "main.ts");
 
 export const SRC_DIR = "tutorial-src";
 export const OUT_DIR = "tutorial";
@@ -120,10 +120,51 @@ function sourceFiles(dir: string): string[] {
   return files.sort((a, b) => parseInt(a) - parseInt(b));
 }
 
-export function buildTutorial(cfg: TutorialConfig): BuiltPage[] {
+type Run = { ok: boolean; stdout: string; stderr: string };
+
+/**
+ * Run one okb command line in this process, the way the `okb` binary would run it in `cwd`, and
+ * capture what it prints. Starting Node once per command made a tutorial build take half a minute.
+ * A command that fails (a nonzero exit code, or an unexpected exception) gives `ok: false`.
+ */
+async function runOkb(main: (argv: string[]) => Promise<void>, args: string[], cwd: string, env: Record<string, string>): Promise<Run> {
+  let stdout = "";
+  let stderr = "";
+  const saved = { log: console.log, error: console.error, warn: console.warn, write: process.stdout.write, cwd: process.cwd(), exitCode: process.exitCode };
+  const savedEnv = Object.fromEntries(Object.keys(env).map((k) => [k, process.env[k]]));
+  console.log = (...a: unknown[]) => void (stdout += format(...a) + "\n");
+  console.error = console.warn = (...a: unknown[]) => void (stderr += format(...a) + "\n");
+  process.stdout.write = ((chunk: string | Uint8Array) => ((stdout += typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8")), true)) as typeof process.stdout.write;
+  Object.assign(process.env, env);
+  process.exitCode = undefined;
+  process.chdir(cwd);
+  let ok: boolean;
+  try {
+    await main(args);
+    ok = !process.exitCode;
+  } catch (e) {
+    ok = false;
+    stderr += `${(e as Error)?.stack ?? String(e)}\n`;
+  } finally {
+    process.chdir(saved.cwd);
+    process.exitCode = saved.exitCode;
+    for (const [k, v] of Object.entries(savedEnv)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+    Object.assign(console, { log: saved.log, error: saved.error, warn: saved.warn });
+    process.stdout.write = saved.write;
+  }
+  return { ok, stdout, stderr };
+}
+
+export async function buildTutorial(cfg: TutorialConfig): Promise<BuiltPage[]> {
   const { dir } = cfg;
   const files = sourceFiles(dir);
-  const env = { ...process.env, NO_COLOR: "1", SOURCE_DATE_EPOCH: String(Date.parse(`${cfg.date}T00:00:00Z`) / 1000) };
+  const env = { NO_COLOR: "1", SOURCE_DATE_EPOCH: String(Date.parse(`${cfg.date}T00:00:00Z`) / 1000) };
+  // NO_COLOR is read when render.ts loads, so load the CLI only once it is set.
+  process.env.NO_COLOR = "1";
+  const { main } = (await import(MAIN)) as { main: (argv: string[]) => Promise<void> };
   // okb prints absolute paths (`Created ontology ... in /home/you/.../wine`). Show them relative to where the command ran.
   const hide = (text: string, cwd: string) => {
     for (const base of new Set([realpathSync(cwd), cwd])) text = text.split(`${base}/`).join("");
@@ -179,15 +220,11 @@ export function buildTutorial(cfg: TutorialConfig): BuiltPage[] {
         if (words[0] !== "okb") throw new Error(`${where}:${i + 1}: every command starts with 'okb': ${text}`);
         const args = words.slice(1);
         const cwd = args[0] === "init" ? dirname(dir) : dir;
-        let output: string;
-        let failed = false;
-        try {
-          output = execFileSync(process.execPath, [CLI, ...args], { cwd, encoding: "utf8", env, stdio: ["ignore", "pipe", "pipe"] });
-        } catch (e: any) {
-          failed = true;
-          output = (e.stdout ?? "") + (e.stderr ?? "");
-          if (!mustFail) throw new Error(`${where}:${i + 1}: command failed: ${text}\n${output}`);
-        }
+        const run = await runOkb(main, args, cwd, env);
+        const failed = !run.ok;
+        // As a terminal shows it: what went to stderr appears only when the command failed.
+        const output = failed ? run.stdout + run.stderr : run.stdout;
+        if (failed && !mustFail) throw new Error(`${where}:${i + 1}: command failed: ${text}\n${output}`);
         if (mustFail && !failed) throw new Error(`${where}:${i + 1}: this command should have failed, but it worked: ${text}`);
         const printed = hide(output, cwd).trimEnd();
         asWrittenLines.push(asWritten);
