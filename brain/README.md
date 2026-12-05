@@ -1,6 +1,6 @@
 ---
 summary: Start here. What the brain holds, where everything else lives, and how to keep it current.
-updated: 2026-11-26
+updated: 2026-12-05
 ---
 
 # The brain
@@ -22,6 +22,7 @@ The brain holds the **why** behind Ontology Kit: why it's built this way, why th
 | Why something is the way it is           | [decisions/](decisions/) in this folder                                                                                                                                              |
 | What's undecided or deferred             | [open-questions.md](open-questions.md)                                                                                                                                               |
 | Where things stand right now             | [now.md](now.md)                                                                                                                                                                     |
+| Plans and contracts that span projects   | The [connectome's README](https://github.com/alanbsmith/knowledge-base-connectome/blob/main/cortex/README.md) (private)                                                              |
 | Other projects, and what's private       | [related-projects.md](related-projects.md)                                                                                                                                           |
 | The project's own jargon                 | [glossary.md](glossary.md)                                                                                                                                                           |
 | Why a milestone exists and its lessons   | [milestones/](milestones/)                                                                                                                                                           |
