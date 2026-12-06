@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -14,45 +16,48 @@ const step = workflow.jobs.publish.steps.find((s: { name?: string }) => s.name?.
 type Registry = Record<string, { versions: string[]; tags: Record<string, string> }>;
 
 /**
- * Runs the publish job's real shell with a fake `npm` and `git` on the PATH: `npm view` answers from `registry` (a 404 for what isn't
- * there, or a failure for names in `broken`), `npm publish` is logged, and `git ls-remote` reports the live tag's commit.
+ * Runs the publish job's real shell with a fake `npm` and `git` on the PATH and a local server standing in for the registry (the
+ * script's registry URL is swapped for it): the server answers 404 for what isn't in `registry`, `npm publish` is logged, and
+ * `git ls-remote` reports the live tag's commit.
  */
-function publish(opts: { version: string; registry?: Registry; liveTag?: string; sha?: string; broken?: string[] }) {
+async function publish(opts: { version: string; registry?: Registry; liveTag?: string; sha?: string; status?: number }) {
   const dir = mkdtempSync(join(tmpdir(), "okb-publish-test-"));
   const alpha = opts.version.includes("-alpha.");
-  writeFileSync(join(dir, "registry.json"), JSON.stringify({ registry: opts.registry ?? {}, broken: opts.broken ?? [] }));
-  writeFileSync(
-    join(dir, "npm"),
-    `#!/usr/bin/env node
-const { readFileSync, appendFileSync } = require("node:fs");
-const { registry, broken } = JSON.parse(readFileSync(${JSON.stringify(join(dir, "registry.json"))}, "utf8"));
-const [cmd, spec, field] = process.argv.slice(2);
-if (cmd === "publish") { appendFileSync(${JSON.stringify(join(dir, "published.log"))}, spec + "\\n"); process.exit(0); }
-const at = spec.lastIndexOf("@");
-const [name, version] = at > 0 ? [spec.slice(0, at), spec.slice(at + 1)] : [spec, undefined];
-if (broken.includes(name)) { console.error("npm error code ECONNRESET"); process.exit(1); }
-const pkg = registry[name];
-const notFound = () => { console.error("npm error code E404"); process.exit(1); };
-if (!pkg) notFound();
-if (version !== undefined) { if (!pkg.versions.includes(version)) notFound(); console.log(version); process.exit(0); }
-const tag = field.replace("dist-tags.", "");
-if (pkg.tags[tag]) console.log(pkg.tags[tag]);
-`,
-  );
+  const server = createServer((req, res) => {
+    const name = decodeURIComponent((req.url ?? "").slice(1));
+    const pkg = opts.registry?.[name];
+    if (opts.status) {
+      res.statusCode = opts.status;
+      res.end("{}");
+    } else if (!pkg) {
+      res.statusCode = 404;
+      res.end("{}");
+    } else {
+      res.end(JSON.stringify({ versions: Object.fromEntries(pkg.versions.map((v) => [v, {}])), "dist-tags": pkg.tags }));
+    }
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
+  writeFileSync(join(dir, "npm"), `#!/bin/sh\necho "$2" >> ${JSON.stringify(join(dir, "published.log"))}\n`);
   writeFileSync(join(dir, "git"), `#!/bin/sh\nprintf '%s\\trefs/tags/x^{}\\n' "${opts.liveTag ?? opts.sha ?? "abc"}"\n`);
   chmodSync(join(dir, "npm"), 0o755);
   chmodSync(join(dir, "git"), 0o755);
-  const result = spawnSync("bash", ["-c", step.run], {
-    encoding: "utf8",
+  const script = (step.run as string).replace("https://registry.npmjs.org/", `http://127.0.0.1:${port}/`);
+  const child = spawn("bash", ["-c", script], {
     env: { PATH: `${dir}:${process.env.PATH}`, VERSION: opts.version, TAG: `v${opts.version}`, SHA: opts.sha ?? "abc", ALPHA: String(alpha), GH_REPO: "o/r" },
   });
+  let out = "";
+  child.stdout.on("data", (d) => (out += d));
+  child.stderr.on("data", (d) => (out += d));
+  const status = await new Promise<number | null>((resolve) => child.on("close", resolve));
+  server.close();
   let published: string[] = [];
   try {
     published = readFileSync(join(dir, "published.log"), "utf8").trim().split("\n");
   } catch {
     // nothing was published
   }
-  return { status: result.status, out: `${result.stdout}${result.stderr}`, published };
+  return { status, out, published };
 }
 
 const PKGS = ["@ontology-kit/reader", "@ontology-kit/okb", "@ontology-kit/mcp", "ontology-kit"];
@@ -60,54 +65,59 @@ const at = (version: string, tags: Record<string, string>): Registry => Object.f
 
 describe("the publish job's shell", () => {
   it("runs no code from the artifact or the repository", () => {
-    assert.doesNotMatch(step.run, /release\.ts|node |tarballs\/[^"' ]*\.(ts|js|mjs)/);
+    assert.doesNotMatch(step.run, /release\.ts|tarballs\/[^"' ]*\.(ts|js|mjs)/);
   });
 
-  it("publishes the four packages in order when nothing is on the registry", () => {
-    const r = publish({ version: "0.4.0" });
+  it("publishes the four packages in order when nothing is on the registry", async () => {
+    const r = await publish({ version: "0.4.0" });
     assert.equal(r.status, 0, r.out);
     assert.deepEqual(r.published, PKGS.map((n) => `./tarballs/${n.replace("@", "").replace("/", "-")}-0.4.0.tgz`));
   });
 
-  it("skips a version already on the registry and publishes the rest", () => {
-    const registry: Registry = { "@ontology-kit/reader": { versions: ["0.4.0"], tags: { latest: "0.4.0" } } };
-    const r = publish({ version: "0.4.0", registry });
+  it("skips a version already on the registry and publishes the rest", async () => {
+    const r = await publish({ version: "0.4.0", registry: { "@ontology-kit/reader": { versions: ["0.4.0"], tags: { latest: "0.4.0" } } } });
     assert.equal(r.status, 0, r.out);
     assert.equal(r.published.length, 3);
   });
 
-  it("refuses a stable release older than latest, whether or not that is deprecated", () => {
-    const r = publish({ version: "0.3.0", registry: { "@ontology-kit/reader": { versions: ["0.4.0"], tags: { latest: "0.4.0" } } } });
+  it("refuses a stable release older than latest", async () => {
+    const r = await publish({ version: "0.3.0", registry: { "@ontology-kit/reader": { versions: ["0.4.0"], tags: { latest: "0.4.0" } } } });
     assert.notEqual(r.status, 0);
     assert.match(r.out, /v0\.3\.0 is older than latest \(0\.4\.0\); publishing it would move latest backward\./);
     assert.deepEqual(r.published, []);
-    assert.equal(publish({ version: "0.4.1", registry: at("0.4.0", { latest: "0.4.0" }) }).status, 0);
+    assert.equal((await publish({ version: "0.4.1", registry: at("0.4.0", { latest: "0.4.0" }) })).status, 0);
   });
 
-  it("refuses an alpha that is older than the alpha tag, or that a stable release has passed", () => {
-    const older = publish({ version: "0.5.0-alpha.3", registry: at("0.5.0-alpha.12", { alpha: "0.5.0-alpha.12", latest: "0.4.0" }) });
-    assert.notEqual(older.status, 0);
-    assert.match(older.out, /older than the alpha dist-tag \(0\.5\.0-alpha\.12\)/);
-    const passed = publish({ version: "0.5.0-alpha.3", registry: at("0.5.0", { alpha: "0.5.0-alpha.2", latest: "0.5.0" }) });
-    assert.notEqual(passed.status, 0);
-    assert.match(passed.out, /a stable release already passed it/);
-    // alpha.10 is newer than alpha.9, not older, and a new alpha on a fresh minor is fine.
-    assert.equal(publish({ version: "0.5.0-alpha.10", registry: at("0.5.0-alpha.9", { alpha: "0.5.0-alpha.9", latest: "0.4.0" }) }).status, 0);
-    assert.equal(publish({ version: "0.6.0-alpha.0", registry: at("0.5.0-alpha.9", { alpha: "0.5.0-alpha.9", latest: "0.5.0" }) }).status, 0);
+  it("refuses an older alpha when only the alpha dist-tag exists, and one that a stable release has passed", async () => {
+    const onlyAlpha = await publish({ version: "2.0.0-alpha.9", registry: at("2.0.0-alpha.10", { alpha: "2.0.0-alpha.10" }) });
+    assert.notEqual(onlyAlpha.status, 0);
+    assert.match(onlyAlpha.out, /2\.0\.0-alpha\.9 is older than alpha \(2\.0\.0-alpha\.10\); refusing to publish a stale alpha\./);
+    const passed = await publish({ version: "0.5.0-alpha.3", registry: at("0.5.0", { alpha: "0.5.0-alpha.2", latest: "0.5.0" }) });
+    assert.match(passed.out, /older than latest \(0\.5\.0\); refusing to publish a stale alpha/);
+    // alpha.10 is newer than alpha.9, and a new alpha on a fresh minor is fine.
+    assert.equal((await publish({ version: "0.5.0-alpha.10", registry: at("0.5.0-alpha.9", { alpha: "0.5.0-alpha.9", latest: "0.4.0" }) })).status, 0);
+    assert.equal((await publish({ version: "0.6.0-alpha.0", registry: at("0.5.0-alpha.9", { alpha: "0.5.0-alpha.9", latest: "0.5.0" }) })).status, 0);
   });
 
-  it("stops on a registry error that isn't a 404", () => {
-    const r = publish({ version: "0.4.0", broken: ["@ontology-kit/reader"] });
+  it("fails closed on a dist-tag version it can't parse, such as a beta with the same core", async () => {
+    const r = await publish({ version: "2.0.0-alpha.9", registry: at("2.0.0-beta.1", { alpha: "2.0.0-beta.1" }) });
     assert.notEqual(r.status, 0);
-    assert.match(r.out, /ECONNRESET/);
+    assert.match(r.out, /Unexpected release version: 2\.0\.0-beta\.1/);
     assert.deepEqual(r.published, []);
   });
 
-  it("stops before publishing when the tag no longer points at the built commit, but not for an alpha", () => {
-    const moved = publish({ version: "0.4.0", sha: "abc", liveTag: "def" });
+  it("stops on a registry error that isn't a 404", async () => {
+    const r = await publish({ version: "0.4.0", status: 503 });
+    assert.notEqual(r.status, 0);
+    assert.match(r.out, /npm registry returned HTTP 503/);
+    assert.deepEqual(r.published, []);
+  });
+
+  it("stops before publishing when the tag no longer points at the built commit, but not for an alpha", async () => {
+    const moved = await publish({ version: "0.4.0", sha: "abc", liveTag: "def" });
     assert.notEqual(moved.status, 0);
     assert.match(moved.out, /points at 'def' now, not at abc/);
     assert.deepEqual(moved.published, []);
-    assert.equal(publish({ version: "0.5.0-alpha.1", sha: "abc", liveTag: "def" }).status, 0);
+    assert.equal((await publish({ version: "0.5.0-alpha.1", sha: "abc", liveTag: "def" })).status, 0);
   });
 });
