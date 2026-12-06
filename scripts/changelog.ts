@@ -125,8 +125,8 @@ interface ApiPr {
   html_url: string;
   merged_at: string | null;
   user: { login: string };
-  head?: { ref: string };
-  base?: { ref: string };
+  head?: { ref: string; repo?: { full_name: string } | null };
+  base?: { ref: string; repo?: { full_name: string } | null };
 }
 
 /** What `mergedPrs` reads from outside, so a test can stub both: the commits in a range, and the PRs GitHub ties to one. */
@@ -149,8 +149,10 @@ const realSources: PrSources = {
  * `/commits/{sha}/pulls` also returns the PR whose branch contains the commit, so the umbrella PR that merges an
  * integration branch into main comes back for every commit it carries, next to the small PR that put the commit on that
  * branch. An umbrella PR is dropped when another PR in the range was merged into its head branch (its changes are
- * listed through those PRs). An integration branch whose commits have no PRs of their own, such as a milestone branch
- * of cherry-picks, has nothing to drop, and its one PR is listed.
+ * listed through those PRs). A stable release from alpha is opened from a throwaway branch at the same commit
+ * (CONTRIBUTING.md), so no PR merged into its head: a PR from this repo's `merge/prerelease-alpha-into-main` is dropped
+ * too. An integration branch whose commits have no PRs of their own, such as a milestone branch of cherry-picks, has
+ * nothing to drop, and its one PR is listed.
  */
 export function mergedPrs(from: string, to: string, sources: PrSources = realSources): MergedPr[] {
   const byNumber = new Map<number, ApiPr>();
@@ -159,9 +161,13 @@ export function mergedPrs(from: string, to: string, sources: PrSources = realSou
       if (pr.merged_at) byNumber.set(pr.number, pr);
     }
   }
-  const bases = new Set([...byNumber.values()].map((pr) => pr.base?.ref).filter((ref) => ref !== undefined));
+  // A branch is its repository and its name: a fork's `prerelease/alpha` isn't this repo's.
+  const branch = (b: ApiPr["head"]) => (b ? `${b.repo?.full_name ?? ""}:${b.ref}` : undefined);
+  const bases = new Set([...byNumber.values()].map((pr) => branch(pr.base)));
+  const release = (pr: ApiPr) =>
+    pr.head?.ref === "merge/prerelease-alpha-into-main" && !!pr.head.repo && pr.head.repo.full_name === pr.base?.repo?.full_name;
   return [...byNumber.values()]
-    .filter((pr) => !(pr.head && bases.has(pr.head.ref)))
+    .filter((pr) => !(pr.head && (bases.has(branch(pr.head)) || release(pr))))
     .map((pr) => ({ number: pr.number, title: pr.title, body: pr.body, url: pr.html_url, author: pr.user.login }));
 }
 
