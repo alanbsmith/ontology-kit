@@ -173,6 +173,21 @@ describe("mergedPrs", () => {
     assert.deepEqual(found.map((p) => p.number), [3, 4]);
   });
 
+  it("drops the release PR from its throwaway branch, and keeps other merge/ branches and forks", () => {
+    // GitHub names the repository on both ends; a PR without one isn't known to be this repo's, so it stays.
+    const at = (p: ReturnType<typeof pr>, headRepo: string) => ({ ...p, head: { ...p.head, repo: { full_name: headRepo } }, base: { ...p.base, repo: { full_name: "o/r" } } });
+    const fork = at(pr(13, "merge/prerelease-alpha-into-main", "main"), "someone/fork");
+    const found = mergedPrs(
+      "v1",
+      "HEAD",
+      sources({
+        c1: [pr(3, "topic-a", "prerelease/alpha"), at(pr(10, "merge/prerelease-alpha-into-main-abc1234", "main"), "o/r"), at(pr(11, "merge/prerelease-alpha-into-main", "main"), "o/r")],
+        c2: [at(pr(12, "merge/fix", "main"), "o/r"), fork, pr(14, "merge/prerelease-alpha-into-main", "main")],
+      }),
+    );
+    assert.deepEqual(found.map((p) => p.number), [3, 12, 13, 14]);
+  });
+
   it("keeps an integration branch's PR when its commits have no PRs of their own", () => {
     const found = mergedPrs("v1", "HEAD", sources({ c1: [pr(9, "serving", "main")], c2: [pr(9, "serving", "main")] }));
     assert.deepEqual(found.map((p) => p.number), [9]);
