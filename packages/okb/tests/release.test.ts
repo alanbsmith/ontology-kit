@@ -55,6 +55,17 @@ describe("release checks", () => {
     }
   });
 
+  it("rejects two manifests that declare the same package name, which would hide a version mismatch", () => {
+    const root = fixture(["0.1.0", "0.2.0", "0.2.0", "0.2.0"], LOG);
+    try {
+      writeFileSync(join(root, "packages/mcp/package.json"), JSON.stringify({ name: "@ontology-kit/reader", version: "0.2.0" }));
+      assert.throws(() => packageVersions(root), /packages\/mcp\/package\.json repeats the package name @ontology-kit\/reader/);
+      assert.throws(() => check("v0.2.0", root), /repeats the package name/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it("fails on differing versions, a wrong tag, a missing entry or an unreleased one", () => {
     const bad: [string, [string, string, string, string], string, string | undefined][] = [
       ["versions differ", ["0.2.0", "0.2.0", "0.2.0", "0.1.0"], LOG, "v0.2.0"],

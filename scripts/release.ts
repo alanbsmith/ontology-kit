@@ -3,8 +3,6 @@
  *
  *   node scripts/release.ts check [vX.Y.Z]   All four packages have the same version (and it matches the tag, if given),
  *                                            and docs/CHANGELOG.md has a dated entry for it. Only a stable `vX.Y.Z` tag is accepted: alphas are never tagged.
- *   node scripts/release.ts check-dispatch X.Y.Z SHA [mainRef]
- *                                            What a run started with a version input must pass before it tags SHA: see `checkDispatch`.
  *   node scripts/release.ts tag-state vX.Y.Z SHA
  *                                            Prints `missing` or `at-commit`, and fails if the tag exists anywhere else or isn't a commit.
  *   node scripts/release.ts check-commit X.Y.Z SHA
@@ -42,6 +40,7 @@ export function packageVersions(root: Source = ROOT): Record<string, string> {
   const out: Record<string, string> = {};
   for (const dir of PACKAGES) {
     const pkg = JSON.parse(readFrom(root, `${dir}/package.json`));
+    if (Object.hasOwn(out, pkg.name)) throw new Error(`${dir}/package.json repeats the package name ${pkg.name}.`);
     out[pkg.name] = pkg.version;
   }
   return out;
@@ -260,12 +259,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [cmd, arg] = process.argv.slice(2);
   try {
     if (cmd === "check") console.log(`OK: ${check(arg)}`);
-    else if (cmd === "check-dispatch") {
-      const [, , , sha, mainRef] = process.argv;
-      if (!arg || !sha) throw new Error("Usage: release.ts check-dispatch X.Y.Z SHA [mainRef]");
-      const { tag, state } = checkDispatch(arg, sha, mainRef);
-      console.log(`${tag} ${state}`);
-    } else if (cmd === "tag-state") {
+    else if (cmd === "tag-state") {
       const sha = process.argv[4];
       if (!arg || !sha) throw new Error("Usage: release.ts tag-state vX.Y.Z SHA");
       console.log(tagState(arg, sha));
@@ -286,7 +280,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       if (!arg) throw new Error("Usage: release.ts set-version X.Y.Z");
       setVersion(arg);
       console.log(`OK: ${releaseVersion()}`);
-    } else throw new Error("Usage: release.ts check [vX.Y.Z] | check-dispatch X.Y.Z SHA [mainRef] | tag-state vX.Y.Z SHA | check-commit X.Y.Z SHA | notes vX.Y.Z | version | alpha-version | set-version X.Y.Z");
+    } else throw new Error("Usage: release.ts check [vX.Y.Z] | tag-state vX.Y.Z SHA | check-commit X.Y.Z SHA | notes vX.Y.Z | version | alpha-version | set-version X.Y.Z");
   } catch (e) {
     console.error(`::error::${(e as Error).message}`);
     process.exit(1);
