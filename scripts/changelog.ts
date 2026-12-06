@@ -150,9 +150,9 @@ const realSources: PrSources = {
  * integration branch into main comes back for every commit it carries, next to the small PR that put the commit on that
  * branch. An umbrella PR is dropped when another PR in the range was merged into its head branch (its changes are
  * listed through those PRs). A stable release from alpha is opened from a throwaway branch at the same commit
- * (CONTRIBUTING.md), so no PR merged into its head: a PR from this repo's `merge/prerelease-alpha-into-main` or
- * `merge/prerelease-alpha-into-main-<sha>` is dropped too. An integration branch whose commits have no PRs of their own, such as a milestone branch
- * of cherry-picks, has nothing to drop, and its one PR is listed.
+ * (CONTRIBUTING.md), so no PR merged into its head: a PR from this repo's `merge/prerelease-alpha-into-main` is dropped
+ * too. An integration branch whose commits have no PRs of their own, such as a milestone branch of cherry-picks, has
+ * nothing to drop, and its one PR is listed.
  */
 export function mergedPrs(from: string, to: string, sources: PrSources = realSources): MergedPr[] {
   const byNumber = new Map<number, ApiPr>();
@@ -163,7 +163,7 @@ export function mergedPrs(from: string, to: string, sources: PrSources = realSou
   }
   const bases = new Set([...byNumber.values()].map((pr) => pr.base?.ref).filter((ref) => ref !== undefined));
   const release = (pr: ApiPr) =>
-    /^merge\/prerelease-alpha-into-main(-[0-9a-f]+)?$/.test(pr.head?.ref ?? "") && !!pr.head?.repo && pr.head.repo.full_name === pr.base?.repo?.full_name;
+    pr.head?.ref === "merge/prerelease-alpha-into-main" && !!pr.head.repo && pr.head.repo.full_name === pr.base?.repo?.full_name;
   return [...byNumber.values()]
     .filter((pr) => !(pr.head && (bases.has(pr.head.ref) || release(pr))))
     .map((pr) => ({ number: pr.number, title: pr.title, body: pr.body, url: pr.html_url, author: pr.user.login }));

@@ -185,7 +185,7 @@ describe("mergedPrs", () => {
         c2: [at(pr(12, "merge/fix", "main"), "o/r"), fork, pr(14, "merge/prerelease-alpha-into-main", "main")],
       }),
     );
-    assert.deepEqual(found.map((p) => p.number), [3, 12, 13, 14]);
+    assert.deepEqual(found.map((p) => p.number), [3, 10, 12, 13, 14]);
   });
 
   it("keeps an integration branch's PR when its commits have no PRs of their own", () => {
