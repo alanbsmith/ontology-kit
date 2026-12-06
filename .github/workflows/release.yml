@@ -168,6 +168,12 @@ jobs:
             echo "::error::.github/workflows/release.yml at ${sha} differs from the one running now. Tag a newer commit, one that has the current workflow."
             exit 1
           fi
+          # GitHub can refuse a Contents-only token that creates a ref at a commit whose workflows differ from the default
+          # branch's, so refuse such a target here instead of failing in the tag job.
+          if [ "$(git rev-parse "${sha}:.github/workflows")" != "$(git rev-parse "refs/remotes/origin/main:.github/workflows")" ]; then
+            echo "::error::.github/workflows at ${sha} differs from main's. Tag a commit whose workflows match main, usually main's tip."
+            exit 1
+          fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/setup
       - name: Check the tag's state, with this workflow's own scripts
@@ -382,6 +388,18 @@ jobs:
               exit 1
               ;;
           esac
+          # The same for the workflows folder, read at approval time through the Git API (GitHub can refuse a
+          # Contents-only token that tags a commit whose workflows differ from main's).
+          workflows_tree() {
+            local tree github
+            tree="$(gh api "repos/${GH_REPO}/git/commits/${1}" --jq .tree.sha)"
+            github="$(gh api "repos/${GH_REPO}/git/trees/${tree}" --jq '.tree[] | select(.path == ".github") | .sha')"
+            [ -n "$github" ] && gh api "repos/${GH_REPO}/git/trees/${github}" --jq '.tree[] | select(.path == "workflows") | .sha'
+          }
+          if [ "$(workflows_tree "$SHA")" != "$(workflows_tree "$main_sha")" ]; then
+            echo "::error::.github/workflows at ${SHA} differs from main's. Tag a commit whose workflows match main, usually main's tip. Nothing was tagged."
+            exit 1
+          fi
           if err="$(gh api "repos/${GH_REPO}/git/refs" -f ref="refs/tags/${TAG}" -f sha="$tag_sha" --silent 2>&1)"; then
             echo "Created ${TAG} at ${SHA}. Its tag run publishes it, after its own approval."
             exit 0
