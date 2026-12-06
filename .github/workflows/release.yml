@@ -1,7 +1,7 @@
 # Publishes the four packages to npm after CI passes, on one of two triggers:
 #   Tag:        git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z      (stable: `latest`)
 #   Tag by run: Actions > Release > Run workflow with `version` set and dry-run off. It checks that commit (`ref`, default main),
-#               and a job in the `release` environment (you approve it) creates the annotated tag vX.Y.Z with the RELEASE_TOKEN
+#               and a job in the `release-tag` environment (you approve it) creates the annotated tag vX.Y.Z with the RELEASE_TOKEN
 #               secret. It publishes nothing: the tag it pushes starts the tag run above, which publishes, with its own approval.
 #   Alpha:      a push to prerelease/alpha publishes X.Y.0-alpha.N under the `alpha` dist-tag, never `latest`
 #               (the version is computed at publish time and never committed; see scripts/release.ts alpha-version)
@@ -228,7 +228,7 @@ jobs:
           retention-days: 7
 
   # The only job with RELEASE_TOKEN, and the only one that creates a tag. It runs for a dispatch with a version and dry-run off,
-  # after the checks, CI and the pack job passed, in the `release` environment, so the owner approves it. It checks out no code
+  # after the checks, CI and the pack job passed, in the `release-tag` environment (only `main` may deploy to it), so the owner approves it. It checks out no code
   # and installs nothing: two API calls make the annotated tag at the commit verify checked. It never moves or deletes a tag.
   # It publishes nothing: the tag it pushes starts the tag run, which publishes with its own approval. A tag created with the
   # default GITHUB_TOKEN would start no run, so the token is the owner's (a fine-grained PAT, Contents read and write, this repository only).
@@ -238,7 +238,7 @@ jobs:
     if: needs.verify.outputs.dry-run != 'true' && needs.verify.outputs.tag-only == 'true' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    environment: release
+    environment: release-tag
     permissions: {}
     env:
       TAG: ${{ needs.verify.outputs.tag }}
@@ -251,7 +251,7 @@ jobs:
         run: |
           set -eu
           if [ -z "$GH_TOKEN" ]; then
-            echo "::error::The RELEASE_TOKEN secret is not set in the release environment (see CONTRIBUTING.md, 'Releases')."
+            echo "::error::The RELEASE_TOKEN secret is not set in the release-tag environment (see CONTRIBUTING.md, 'Releases')."
             exit 1
           fi
           if existing="$(gh api "repos/${GH_REPO}/git/ref/tags/${TAG}" --jq '[.object.type, .object.sha] | @tsv' 2>/dev/null)"; then
@@ -271,7 +271,7 @@ jobs:
 
   # The only job with the identity token. It checks out no code and installs nothing: it takes the
   # tarballs from the pack job and runs `npm publish` on them. In the repository's settings, the
-  # `release` environment must be limited to `v*` tags, the `prerelease/alpha` branch and `main` (see CONTRIBUTING.md,
+  # `release` environment must be limited to `v*` tags and the `prerelease/alpha` branch (see CONTRIBUTING.md,
   # "One-time npm setup"), because npm's trusted publisher names the workflow file and the environment, not a branch or tag.
   publish:
     name: Publish to npm
