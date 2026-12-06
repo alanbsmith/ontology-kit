@@ -1,8 +1,13 @@
 # Publishes the four packages to npm after CI passes, on one of two triggers:
 #   Tag:        git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z      (stable: `latest`)
+#   Tag by run: Actions > Release > Run workflow with `version` set and dry-run off. It checks that commit (`ref`, default main),
+#               and a job in the `release` environment (you approve it) creates the annotated tag vX.Y.Z with the RELEASE_TOKEN
+#               secret. It publishes nothing: the tag it pushes starts the tag run above, which publishes, with its own approval.
 #   Alpha:      a push to prerelease/alpha publishes X.Y.0-alpha.N under the `alpha` dist-tag, never `latest`
 #               (the version is computed at publish time and never committed; see scripts/release.ts alpha-version)
-#   Dry run:    Actions > Release > Run workflow (everything except the publish and the GitHub release)
+#   Dry run:    Actions > Release > Run workflow (everything except the publish and the GitHub release); set `version` to
+#               also run the tag checks
+# After a stable release is published, the tag run starts the forward-merge workflow, so prerelease/alpha picks up the tag.
 # Publishing uses npm trusted publishing (OIDC): no npm token is stored anywhere. Each package needs
 # a trusted publisher on npmjs.com for this repository, workflow file `release.yml` and environment
 # `release`. The one-time setup and the release steps are in CONTRIBUTING.md ("Releases").
@@ -14,6 +19,14 @@ on:
     branches: [prerelease/alpha]
   workflow_dispatch:
     inputs:
+      version:
+        description: Stable version to tag (X.Y.Z). With dry-run off, a job tags it after the release check passes; empty for a dry run of the branch
+        type: string
+        required: false
+      ref:
+        description: The commit, branch or tag to release when a version is given (it must be on main)
+        type: string
+        default: main
       dry-run:
         description: Run every step except the real publish and the GitHub release
         type: boolean
@@ -37,6 +50,8 @@ jobs:
       tag: ${{ steps.check.outputs.tag }}
       dry-run: ${{ steps.check.outputs.dry-run }}
       alpha: ${{ steps.check.outputs.alpha }}
+      sha: ${{ steps.check.outputs.sha }}
+      tag-only: ${{ steps.check.outputs.tag-only }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -50,16 +65,45 @@ jobs:
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
           DRY_RUN_INPUT: ${{ inputs.dry-run }}
+          VERSION_INPUT: ${{ inputs.version }}
+          REF_INPUT: ${{ inputs.ref }}
         run: |
           dry_run=false
           alpha=false
           if [ "$REF_TYPE" = branch ] && [ "$REF_NAME" = prerelease/alpha ]; then alpha=true; fi
           if [ "$EVENT" = workflow_dispatch ]; then
             if [ "$DRY_RUN_INPUT" = true ]; then dry_run=true; fi
-            if [ "$dry_run" = false ] && [ "$REF_TYPE" != tag ] && [ "$alpha" = false ]; then
-              echo "::error::A real release runs from a version tag or the prerelease/alpha branch. Push the tag, or run this workflow with dry-run on."
+            if [ "$dry_run" = false ] && [ "$REF_TYPE" != tag ] && [ "$alpha" = false ] && [ -z "$VERSION_INPUT" ]; then
+              echo "::error::A real release runs from a version tag or the prerelease/alpha branch, or tags a version you give. Set version, push the tag, or run this workflow with dry-run on."
               exit 1
             fi
+          fi
+          if [ "$EVENT" = workflow_dispatch ] && [ -n "$VERSION_INPUT" ]; then
+            # A run with a version checks a commit and, with dry-run off, tags it. It never publishes: the tag it creates
+            # starts the tag run. The ref is fetched and checked out here, so the checks read that commit's files.
+            if [ "$alpha" = true ] || [ "$REF_TYPE" = tag ]; then
+              echo "::error::Run Release with a version from main, not from a tag or prerelease/alpha."
+              exit 1
+            fi
+            if ! printf '%s' "$REF_INPUT" | grep -Eq '^[A-Za-z0-9._/][A-Za-z0-9._/-]*$'; then
+              echo "::error::ref must be a branch, tag or commit name."
+              exit 1
+            fi
+            git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+            git fetch --no-tags origin "$REF_INPUT"
+            sha="$(git rev-parse "FETCH_HEAD^{commit}")"
+            git checkout --detach "$sha"
+            git fetch --tags origin
+            tag="$(node scripts/release.ts check-dispatch "$VERSION_INPUT" "$sha" origin/main | sed 's/^OK: //')"
+            {
+              echo "version=$VERSION_INPUT"
+              echo "tag=$tag"
+              echo "dry-run=$dry_run"
+              echo "alpha=false"
+              echo "sha=$sha"
+              echo "tag-only=true"
+            } >> "$GITHUB_OUTPUT"
+            exit 0
           fi
           if [ "$alpha" = true ]; then
             # An alpha build: no changelog entry and no tag on main. The version is the next minor after the
@@ -70,6 +114,8 @@ jobs:
               echo "tag=v${version}"
               echo "dry-run=$dry_run"
               echo "alpha=true"
+              echo "sha=$(git rev-parse HEAD)"
+              echo "tag-only=false"
             } >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -93,6 +139,8 @@ jobs:
             echo "tag=$tag"
             echo "dry-run=$dry_run"
             echo "alpha=false"
+            echo "sha=$(git rev-parse HEAD)"
+            echo "tag-only=false"
           } >> "$GITHUB_OUTPUT"
 
   # The whole CI workflow: typecheck, build and test, generated files, docs, site, Node 24 runtime, workflow security.
@@ -120,6 +168,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.verify.outputs.sha }} # the commit verify checked (the tag's, or the one a version input named)
           fetch-depth: 0 # the previous tag, for the release notes' comparison link
           persist-credentials: false
       - uses: ./.github/actions/setup
@@ -165,14 +214,56 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # The only job with RELEASE_TOKEN, and the only one that creates a tag. It runs for a dispatch with a version and dry-run off,
+  # after the checks, CI and the pack job passed, in the `release` environment, so the owner approves it. It checks out no code
+  # and installs nothing: two API calls make the annotated tag at the commit verify checked. It never moves or deletes a tag.
+  # It publishes nothing: the tag it pushes starts the tag run, which publishes with its own approval. A tag created with the
+  # default GITHUB_TOKEN would start no run, so the token is the owner's (a fine-grained PAT, Contents read and write, this repository only).
+  tag:
+    name: Create the release tag
+    needs: [verify, ci, pack]
+    if: needs.verify.outputs.dry-run != 'true' && needs.verify.outputs.tag-only == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
+    permissions: {}
+    env:
+      TAG: ${{ needs.verify.outputs.tag }}
+      SHA: ${{ needs.verify.outputs.sha }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Create the annotated tag
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -eu
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::The RELEASE_TOKEN secret is not set in the release environment (see CONTRIBUTING.md, 'Releases')."
+            exit 1
+          fi
+          if existing="$(gh api "repos/${GH_REPO}/git/ref/tags/${TAG}" --jq '[.object.type, .object.sha] | @tsv' 2>/dev/null)"; then
+            type="${existing%%$'\t'*}"
+            object="${existing#*$'\t'}"
+            if [ "$type" = tag ]; then object="$(gh api "repos/${GH_REPO}/git/tags/${object}" --jq .object.sha)"; fi
+            if [ "$object" = "$SHA" ]; then
+              echo "${TAG} already points at ${SHA}; nothing to do."
+              exit 0
+            fi
+            echo "::error::${TAG} already exists and points at ${object}, not ${SHA}. A release never moves a tag."
+            exit 1
+          fi
+          tag_sha="$(gh api "repos/${GH_REPO}/git/tags" -f tag="$TAG" -f message="$TAG" -f object="$SHA" -f type=commit --jq .sha)"
+          gh api "repos/${GH_REPO}/git/refs" -f ref="refs/tags/${TAG}" -f sha="$tag_sha" --silent
+          echo "Created ${TAG} at ${SHA}. Its tag run publishes it, after its own approval."
+
   # The only job with the identity token. It checks out no code and installs nothing: it takes the
   # tarballs from the pack job and runs `npm publish` on them. In the repository's settings, the
-  # `release` environment must be limited to `v*` tags and the `prerelease/alpha` branch (see CONTRIBUTING.md,
+  # `release` environment must be limited to `v*` tags, the `prerelease/alpha` branch and `main` (see CONTRIBUTING.md,
   # "One-time npm setup"), because npm's trusted publisher names the workflow file and the environment, not a branch or tag.
   publish:
     name: Publish to npm
     needs: [verify, pack]
-    if: needs.verify.outputs.dry-run != 'true'
+    if: needs.verify.outputs.dry-run != 'true' && needs.verify.outputs.tag-only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: release
@@ -231,7 +322,7 @@ jobs:
   github-release:
     name: Create the GitHub release
     needs: [verify, pack, publish]
-    if: needs.verify.outputs.dry-run != 'true' && needs.verify.outputs.alpha != 'true'
+    if: needs.verify.outputs.dry-run != 'true' && needs.verify.outputs.alpha != 'true' && needs.verify.outputs.tag-only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -255,3 +346,20 @@ jobs:
           prerelease=""
           case "$VERSION" in *-*) prerelease="--prerelease" ;; esac
           gh release create "$TAG" tarballs/*.tgz --verify-tag --title "$TAG" --notes-file tarballs/release-notes.md $prerelease
+
+  # A stable release moves `main` ahead of prerelease/alpha's newest stable tag, and a tag push starts no forward merge
+  # (that workflow runs on pushes to main), so start it here. A dispatch made with GITHUB_TOKEN does start a run.
+  forward-merge:
+    name: Start the forward merge
+    needs: [verify, github-release]
+    if: needs.verify.outputs.dry-run != 'true' && needs.verify.outputs.alpha != 'true' && needs.verify.outputs.tag-only != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write # dispatch forward-merge.yml; no other job has it
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Run the forward-merge workflow on main
+        run: gh workflow run forward-merge.yml --ref main

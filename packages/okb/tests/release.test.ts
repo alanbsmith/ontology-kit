@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
-import { changelogEntry, check, packageVersions, releaseVersion } from "../../../scripts/release.ts";
+import { changelogEntry, check, checkDispatch, tagState, packageVersions, releaseVersion } from "../../../scripts/release.ts";
 import { PACKAGE_VERSION } from "../src/version.ts";
 
 const PKG = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -96,5 +96,69 @@ describe("release checks", () => {
       assert.equal(pkg.scripts.prepublishOnly, "node ../../scripts/publish-guard.ts", dir);
     }
     assert.throws(() => execFileSync(process.execPath, [join(REPO, "scripts", "publish-guard.ts")], { stdio: "pipe" }), /Don't publish a package folder/);
+  });
+});
+
+/** A git repo with the fixture's files committed on `main`, with a `feature` branch one commit ahead. */
+function repoFixture(version = "0.2.0"): { root: string; sha: string; ahead: string } {
+  const root = fixture([version, version, version, version], LOG);
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+  git("init", "-q", "-b", "main");
+  git("config", "user.email", "t@example.com");
+  git("config", "user.name", "T");
+  git("config", "commit.gpgsign", "false");
+  git("add", ".");
+  git("commit", "-q", "-m", "release");
+  const sha = git("rev-parse", "HEAD");
+  git("switch", "-q", "-c", "feature");
+  git("commit", "-q", "--allow-empty", "-m", "off main");
+  const ahead = git("rev-parse", "HEAD");
+  git("switch", "-q", "main");
+  return { root, sha, ahead };
+}
+
+describe("release by workflow run", () => {
+  it("tells a missing tag from one already on the commit, and never accepts one elsewhere", () => {
+    const { root, sha, ahead } = repoFixture();
+    try {
+      const git = (...args: string[]) => execFileSync("git", args, { cwd: root, stdio: "pipe" });
+      assert.equal(tagState("v0.2.0", sha, root), "missing");
+      git("tag", "-a", "v0.2.0", "-m", "v0.2.0");
+      assert.equal(tagState("v0.2.0", sha, root), "at-commit");
+      assert.throws(() => tagState("v0.2.0", ahead, root), /never moves a tag/);
+      git("tag", "light", ahead);
+      assert.equal(tagState("light", ahead, root), "at-commit");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("accepts a version on main whose packages and changelog agree, and a rerun after the tag exists", () => {
+    const { root, sha } = repoFixture();
+    try {
+      assert.equal(checkDispatch("0.2.0", sha, "main", root), "v0.2.0");
+      execFileSync("git", ["tag", "-a", "v0.2.0", "-m", "v0.2.0"], { cwd: root });
+      assert.equal(checkDispatch("0.2.0", sha, "main", root), "v0.2.0");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("refuses a bad version input, a version the packages don't have, a commit off main, a moved checkout and a tag elsewhere", () => {
+    const { root, sha, ahead } = repoFixture();
+    try {
+      for (const bad of ["", "v0.2.0", "0.2", "0.2.0-alpha.1", "0.2.0 "]) {
+        assert.throws(() => checkDispatch(bad, sha, "main", root), /isn't a stable version/, bad);
+      }
+      assert.throws(() => checkDispatch("0.1.0", sha, "main", root), /expected v0.2.0/);
+      assert.throws(() => checkDispatch("0.2.0", ahead, "main", root), /working copy is at/);
+      execFileSync("git", ["switch", "-q", "feature"], { cwd: root });
+      assert.throws(() => checkDispatch("0.2.0", ahead, "main", root), /not on main/);
+      execFileSync("git", ["switch", "-q", "main"], { cwd: root });
+      execFileSync("git", ["tag", "v0.2.0", ahead], { cwd: root });
+      assert.throws(() => checkDispatch("0.2.0", sha, "main", root), /never moves a tag/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
