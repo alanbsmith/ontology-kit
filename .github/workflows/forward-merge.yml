@@ -1,7 +1,7 @@
 # Keeps prerelease/alpha in sync with main: every push to main is merged forward into it (a merge commit, never a
 # squash, so the branches don't diverge). If the merge conflicts, a pull request is opened for a person to resolve.
 # It needs a secret, FORWARD_MERGE_TOKEN: a fine-grained PAT with contents, pull-requests and workflows write access
-# whose owner may bypass the prerelease/alpha ruleset. A push made with the default GITHUB_TOKEN starts no other
+# that may push to prerelease/alpha. A push made with the default GITHUB_TOKEN starts no other
 # workflow, so that push would get no CI and no alpha release. The secret belongs to the forward-merge environment,
 # which only main may deploy to, so a copy of this workflow run from another branch can't read it.
 # See CONTRIBUTING.md ("Alpha releases").
@@ -29,7 +29,25 @@ jobs:
     permissions:
       contents: read # the token below does the writing
     steps:
+      # The branch is looked up by its full ref with the read-only workflow token; the secret isn't needed to read it.
+      - name: Check that prerelease/alpha exists
+        id: alpha
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if out="$(gh api "repos/${GH_REPO}/git/ref/heads/prerelease/alpha" --jq .object.sha 2>&1)"; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          elif printf '%s' "$out" | grep -q 'HTTP 404'; then
+            echo "::notice::prerelease/alpha doesn't exist, so there is nothing to merge main into."
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Could not look up prerelease/alpha: ${out}"
+            exit 1
+          fi
+      # Only a repository that has the branch needs the token, so a fresh one without it exits cleanly above.
       - name: Check that the token is set
+        if: steps.alpha.outputs.exists == 'true'
         env:
           FORWARD_MERGE_TOKEN: ${{ secrets.FORWARD_MERGE_TOKEN }}
         run: |
@@ -38,19 +56,20 @@ jobs:
             exit 1
           fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.alpha.outputs.exists == 'true'
         with:
-          ref: prerelease/alpha
-          # Both histories for the merge, and the tags for the check below.
+          # The full ref: a tag with the same short name must never stand in for the branch.
+          ref: refs/heads/prerelease/alpha
+          # Both histories for the merge, and the tags for the check below. The checkout uses the default read-only
+          # GITHUB_TOKEN; FORWARD_MERGE_TOKEN goes only to the steps that push or open a pull request.
           fetch-depth: 0
-          token: ${{ secrets.FORWARD_MERGE_TOKEN }}
-          # The token isn't left in .git/config; the pushes below pass it explicitly.
           persist-credentials: false
       - name: Merge main
         id: merge
+        if: steps.alpha.outputs.exists == 'true'
         env:
           FORWARD_MERGE_TOKEN: ${{ secrets.FORWARD_MERGE_TOKEN }}
           GH_REPO: ${{ github.repository }}
-          MAIN_SHA: ${{ github.sha }}
         run: |
           set -eu
           git config user.name "github-actions[bot]"
@@ -65,53 +84,63 @@ jobs:
           remote_git() {
             GIT_AUTH_HEADER="AUTHORIZATION: basic ${auth}" git --config-env="http.https://github.com/.extraheader=GIT_AUTH_HEADER" "$@"
           }
-          remote_git fetch --no-tags "$remote" main
-          if git merge-base --is-ancestor "$MAIN_SHA" HEAD; then
-            echo "prerelease/alpha already has ${MAIN_SHA}."
-            exit 0
-          fi
-          # Merging main back after prerelease/alpha was merged into it (a stable release from alpha) changes nothing:
-          # main's commit is alpha's tip plus a merge commit with the same tree. Skip it, or it would publish an
-          # alpha with the same contents as the last one. The exception is a stable tag on main that alpha can't
-          # reach: alpha versions count from the newest stable tag alpha reaches, so it merges anyway.
-          if git merge-base --is-ancestor HEAD "$MAIN_SHA" && git diff --quiet HEAD "$MAIN_SHA"; then
-            missing=""
-            for tag in $(git tag --list 'v*' --merged "$MAIN_SHA" | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true); do
-              if ! git merge-base --is-ancestor "$tag" HEAD; then
-                missing="${missing} ${tag}"
-              fi
-            done
-            if [ -z "$missing" ]; then
-              echo "main (${MAIN_SHA}) has the same files as prerelease/alpha; nothing to merge."
-              exit 0
+          # Reads need no token. Main and the tags are fetched again, by full ref, so a run that waited merges main's
+          # current tip, not the commit that started it, and a tag called main can't stand in for the branch.
+          fetch_main() {
+            git fetch --no-tags "$remote" +refs/heads/main:refs/remotes/origin/main '+refs/tags/*:refs/tags/*'
+            MAIN_SHA="$(git rev-parse --verify "refs/remotes/origin/main^{commit}")"
+          }
+          # Succeeds, saying why, when there is nothing to merge: prerelease/alpha already has main, or main only adds a
+          # merge commit with alpha's own files. Merging main back after prerelease/alpha was merged into it (a stable
+          # release from alpha) changes nothing, and it would publish an alpha with the same contents as the last one.
+          # The exception is a stable tag on main that alpha can't reach: alpha versions count from the highest stable tag
+          # alpha reaches, so it merges anyway. This runs on every attempt, after main and alpha are refreshed.
+          nothing_to_merge() {
+            if git merge-base --is-ancestor "$MAIN_SHA" HEAD; then
+              echo "prerelease/alpha already has ${MAIN_SHA}."
+              return 0
             fi
-            echo "main has the same files, but prerelease/alpha can't reach${missing}; merging so it can."
-          fi
+            if git merge-base --is-ancestor HEAD "$MAIN_SHA" && git diff --quiet HEAD "$MAIN_SHA"; then
+              local missing="" tag
+              for tag in $(git tag --list 'v*' --merged "$MAIN_SHA" | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true); do
+                if ! git merge-base --is-ancestor "refs/tags/$tag" HEAD; then
+                  missing="${missing} ${tag}"
+                fi
+              done
+              if [ -z "$missing" ]; then
+                echo "main (${MAIN_SHA}) has the same files as prerelease/alpha; nothing to merge."
+                return 0
+              fi
+              echo "main has the same files, but prerelease/alpha can't reach${missing}; merging so it can."
+            fi
+            return 1
+          }
           # prerelease/alpha can move between the checkout and the push (a pull request merging into it), which
-          # rejects the push as non-fast-forward. Refetch, redo the merge and push again, up to three times.
-          # A merge that conflicts goes to the next step, which opens a pull request; any other merge failure, or a
-          # push that keeps failing, fails the run, because a pull request would not help with those.
+          # rejects the push as non-fast-forward. Refetch both branches and the tags, run the skip check again, redo the
+          # merge and push again, up to three times. A merge that conflicts goes to the next step, which opens a pull
+          # request; any other merge failure, or a push that keeps failing, fails the run, because a pull request would
+          # not help with those.
           for attempt in 1 2 3; do
+            if [ "$attempt" -gt 1 ]; then
+              echo "The push was rejected; refetching prerelease/alpha, main and the tags (attempt ${attempt})."
+              git fetch --no-tags "$remote" +refs/heads/prerelease/alpha:refs/remotes/origin/prerelease/alpha
+              git reset --hard -q refs/remotes/origin/prerelease/alpha
+            fi
+            fetch_main # main can move too; merge its current tip
+            if nothing_to_merge; then exit 0; fi
             if ! git merge --no-ff -m "chore: Merge main into prerelease/alpha" "$MAIN_SHA"; then
               # MERGE_HEAD also exists when a clean merge failed to commit (a hook, say), so only unmerged files
               # mean a conflict.
               if [ -n "$(git diff --name-only --diff-filter=U)" ]; then
                 git merge --abort
+                echo "main_sha=${MAIN_SHA}" >> "$GITHUB_OUTPUT"
                 echo "conflict=true" >> "$GITHUB_OUTPUT"
                 exit 0
               fi
               echo "::error::git merge failed without a conflict (see its output above)."
               exit 1
             fi
-            if remote_git push "$remote" HEAD:prerelease/alpha; then
-              exit 0
-            fi
-            echo "The push was rejected (attempt ${attempt}); refetching prerelease/alpha."
-            git reset --hard -q HEAD^
-            remote_git fetch --no-tags "$remote" prerelease/alpha
-            git reset --hard -q FETCH_HEAD
-            if git merge-base --is-ancestor "$MAIN_SHA" HEAD; then
-              echo "prerelease/alpha already has ${MAIN_SHA}."
+            if remote_git push "$remote" HEAD:refs/heads/prerelease/alpha; then
               exit 0
             fi
           done
@@ -122,7 +151,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.FORWARD_MERGE_TOKEN }}
           GH_REPO: ${{ github.repository }}
-          MAIN_SHA: ${{ github.sha }}
+          MAIN_SHA: ${{ steps.merge.outputs.main_sha }}
         run: |
           set -eu
           remote="https://github.com/${GH_REPO}.git"
