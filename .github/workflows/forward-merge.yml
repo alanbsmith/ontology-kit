@@ -29,14 +29,6 @@ jobs:
     permissions:
       contents: read # the token below does the writing
     steps:
-      - name: Check that the token is set
-        env:
-          FORWARD_MERGE_TOKEN: ${{ secrets.FORWARD_MERGE_TOKEN }}
-        run: |
-          if [ -z "$FORWARD_MERGE_TOKEN" ]; then
-            echo "::error::The FORWARD_MERGE_TOKEN secret is not set in the forward-merge environment (see CONTRIBUTING.md, 'Alpha releases')."
-            exit 1
-          fi
       # The branch is looked up by its full ref with the read-only workflow token; the secret isn't needed to read it.
       - name: Check that prerelease/alpha exists
         id: alpha
@@ -51,6 +43,16 @@ jobs:
             echo "exists=false" >> "$GITHUB_OUTPUT"
           else
             echo "::error::Could not look up prerelease/alpha: ${out}"
+            exit 1
+          fi
+      # Only a repository that has the branch needs the token, so a fresh one without it exits cleanly above.
+      - name: Check that the token is set
+        if: steps.alpha.outputs.exists == 'true'
+        env:
+          FORWARD_MERGE_TOKEN: ${{ secrets.FORWARD_MERGE_TOKEN }}
+        run: |
+          if [ -z "$FORWARD_MERGE_TOKEN" ]; then
+            echo "::error::The FORWARD_MERGE_TOKEN secret is not set in the forward-merge environment (see CONTRIBUTING.md, 'Alpha releases')."
             exit 1
           fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -84,9 +86,11 @@ jobs:
           }
           # Reads need no token. Main and the tags are fetched again, by full ref, so a run that waited merges main's
           # current tip, not the commit that started it, and a tag called main can't stand in for the branch.
-          git fetch --no-tags "$remote" +refs/heads/main:refs/remotes/origin/main '+refs/tags/*:refs/tags/*'
-          MAIN_SHA="$(git rev-parse --verify "refs/remotes/origin/main^{commit}")"
-          echo "main_sha=${MAIN_SHA}" >> "$GITHUB_OUTPUT"
+          fetch_main() {
+            git fetch --no-tags "$remote" +refs/heads/main:refs/remotes/origin/main '+refs/tags/*:refs/tags/*'
+            MAIN_SHA="$(git rev-parse --verify "refs/remotes/origin/main^{commit}")"
+          }
+          fetch_main
           if git merge-base --is-ancestor "$MAIN_SHA" HEAD; then
             echo "prerelease/alpha already has ${MAIN_SHA}."
             exit 0
@@ -94,7 +98,7 @@ jobs:
           # Merging main back after prerelease/alpha was merged into it (a stable release from alpha) changes nothing:
           # main's commit is alpha's tip plus a merge commit with the same tree. Skip it, or it would publish an
           # alpha with the same contents as the last one. The exception is a stable tag on main that alpha can't
-          # reach: alpha versions count from the newest stable tag alpha reaches, so it merges anyway.
+          # reach: alpha versions count from the highest stable tag alpha reaches, so it merges anyway.
           if git merge-base --is-ancestor HEAD "$MAIN_SHA" && git diff --quiet HEAD "$MAIN_SHA"; then
             missing=""
             for tag in $(git tag --list 'v*' --merged "$MAIN_SHA" | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true); do
@@ -118,6 +122,7 @@ jobs:
               # mean a conflict.
               if [ -n "$(git diff --name-only --diff-filter=U)" ]; then
                 git merge --abort
+                echo "main_sha=${MAIN_SHA}" >> "$GITHUB_OUTPUT"
                 echo "conflict=true" >> "$GITHUB_OUTPUT"
                 exit 0
               fi
@@ -127,10 +132,11 @@ jobs:
             if remote_git push "$remote" HEAD:refs/heads/prerelease/alpha; then
               exit 0
             fi
-            echo "The push was rejected (attempt ${attempt}); refetching prerelease/alpha."
+            echo "The push was rejected (attempt ${attempt}); refetching prerelease/alpha, main and the tags."
             git reset --hard -q HEAD^
             git fetch --no-tags "$remote" +refs/heads/prerelease/alpha:refs/remotes/origin/prerelease/alpha
             git reset --hard -q refs/remotes/origin/prerelease/alpha
+            fetch_main # main can move while a push is retried; merge its current tip
             if git merge-base --is-ancestor "$MAIN_SHA" HEAD; then
               echo "prerelease/alpha already has ${MAIN_SHA}."
               exit 0

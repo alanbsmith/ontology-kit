@@ -7,8 +7,8 @@
  *                                            What a run started with a version input must pass before it tags SHA: see `checkDispatch`.
  *   node scripts/release.ts tag-state vX.Y.Z SHA
  *                                            Prints `missing` or `at-commit`, and fails if the tag exists anywhere else or isn't a commit.
- *   node scripts/release.ts npm-status NAME VERSION
- *                                            Prints `published` or `missing`, and fails if publishing would move a dist-tag backward (see `distTagConflict`).
+ *   node scripts/release.ts check-commit X.Y.Z SHA
+ *                                            The commit's package.json files and changelog agree with the version, read as data (`git show`).
  *   node scripts/release.ts notes <vX.Y.Z>   Prints the GitHub release notes: that changelog entry, formatted for a release page.
  *   node scripts/release.ts version          Prints the package version.
  *   node scripts/release.ts alpha-version    Prints the alpha version for HEAD: the next minor after the newest stable tag, plus
@@ -143,23 +143,31 @@ export function tagState(tag: string, sha: string, cwd = ROOT): "missing" | "at-
 }
 
 /**
- * Throws unless a release run started with a `version` input can tag `sha`: the version is a plain single-line X.Y.Z, `sha` is on
- * `mainRef`, the packages and the changelog in that commit agree with the version (see `check`), and the tag doesn't exist yet or
- * already points at `sha`. Returns the tag's name and whether it already exists at `sha`. The commit's files are read as data with
- * `git show`, so no code from it runs and no checkout of it is needed.
+ * Throws unless the package.json files and the changelog at commit `sha` agree with `version` (a plain single-line X.Y.Z; see `check`).
+ * The commit's files are read as data with `git show`, so no code from it runs and no checkout of it is needed.
+ */
+export function checkCommit(version: string, sha: string, cwd = ROOT): string {
+  if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error(`"${version}" isn't a stable version (X.Y.Z). Only stable releases are tagged.`);
+  const git = (args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+  const tag = `v${version}`;
+  check(tag, (path) => git(["show", `${sha}:${path}`]));
+  return tag;
+}
+
+/**
+ * Throws unless a release run started with a `version` input can tag `sha`: `sha` is on `mainRef`, the tag doesn't exist yet or
+ * already points at `sha`, and the commit's packages and changelog agree with the version (`checkCommit`). Returns the tag's name and
+ * whether it already exists at `sha`. The release workflow runs the same steps one at a time, so it can write its outputs between them.
  */
 export function checkDispatch(version: string, sha: string, mainRef = "refs/remotes/origin/main", cwd = ROOT): { tag: string; state: "missing" | "at-commit" } {
   if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error(`"${version}" isn't a stable version (X.Y.Z). Only stable releases are tagged.`);
-  const git = (args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
   try {
-    git(["merge-base", "--is-ancestor", sha, mainRef]);
+    execFileSync("git", ["merge-base", "--is-ancestor", sha, mainRef], { cwd, stdio: ["ignore", "pipe", "pipe"] });
   } catch {
     throw new Error(`The commit ${sha} is not on main. A release is what was merged and reviewed.`);
   }
-  const tag = `v${version}`;
-  const state = tagState(tag, sha, cwd);
-  check(tag, (path) => git(["show", `${sha}:${path}`]));
-  return { tag, state };
+  const state = tagState(`v${version}`, sha, cwd);
+  return { tag: checkCommit(version, sha, cwd), state };
 }
 
 /** Orders two semver versions: negative if `a` is older than `b`, positive if newer, 0 if equal (build metadata ignored). */
@@ -188,52 +196,6 @@ export function compareVersions(a: string, b: string): number {
   return 0;
 }
 
-/** The dist-tag a version publishes under: `alpha` for an alpha, `next` for another prerelease, `latest` for a stable release. */
-export function distTagFor(version: string): "alpha" | "next" | "latest" {
-  return /-alpha\./.test(version) ? "alpha" : version.includes("-") ? "next" : "latest";
-}
-
-/**
- * Why publishing `version` of a package would be wrong, or undefined if it's fine. A package that already has `version` is skipped by the
- * release, so it never conflicts. Otherwise the dist-tag the publish sets must not move backward, and an alpha must not go out once a newer
- * `latest` exists (a stable release already passed it).
- */
-export function distTagConflict(version: string, entry: { versions?: string[]; "dist-tags"?: Record<string, string> } | undefined): string | undefined {
-  if (!entry || entry.versions?.includes(version)) return undefined;
-  const tags = entry["dist-tags"] ?? {};
-  const own = distTagFor(version);
-  const check = own === "alpha" ? ["alpha", "latest"] : [own];
-  for (const name of check) {
-    const at = tags[name];
-    if (at !== undefined && compareVersions(at, version) > 0) {
-      return `The ${name} dist-tag is at ${at}, which is newer than ${version}. Publishing ${version} would move it backward${name === "latest" ? " (a stable release already passed this alpha)" : ""}. Nothing was published.`;
-    }
-  }
-  return undefined;
-}
-
-type RegistryEntry = { versions?: string[]; "dist-tags"?: Record<string, string> };
-
-/** `npm view <name> --json`, or undefined when the registry answers 404 (the package, or a name, isn't published). Any other failure throws. */
-function registryEntry(name: string): RegistryEntry | undefined {
-  try {
-    const out = execFileSync("npm", ["view", name, "--json"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
-    return JSON.parse(out);
-  } catch (e) {
-    const err = e as { stdout?: string; stderr?: string };
-    if (/E404|404 Not Found/.test(`${err.stdout ?? ""}${err.stderr ?? ""}`)) return undefined;
-    throw new Error(`Could not read ${name} from the npm registry: ${(err.stderr || String(e)).trim().split("\n")[0]}`);
-  }
-}
-
-/** `published` if the registry has `name@version`, `missing` if it doesn't and publishing it is safe. Throws if publishing would move a dist-tag backward. */
-export function npmStatus(name: string, version: string, entry: RegistryEntry | undefined = registryEntry(name)): "published" | "missing" {
-  if (entry?.versions?.includes(version)) return "published";
-  const conflict = distTagConflict(version, entry);
-  if (conflict) throw new Error(`${name}: ${conflict}`);
-  return "missing";
-}
-
 /** `0.2.0` -> `0.3.0`: alphas are builds of the next minor. (Before 1.0 a minor is where breaking changes go.) */
 export function nextMinor(version: string): string {
   const m = /^(\d+)\.(\d+)\.\d+$/.exec(version);
@@ -243,8 +205,8 @@ export function nextMinor(version: string): string {
 
 /**
  * The version an alpha build of HEAD publishes as, computed at publish time and never committed (a forward merge of a
- * stable release commit would conflict in the four package.json files if it were): the next minor after the newest
- * stable tag reachable from HEAD, then `-alpha.N`.
+ * stable release commit would conflict in the four package.json files if it were): the next minor after the highest
+ * stable tag reachable from HEAD (the highest version, not the nearest tag), then `-alpha.N`.
  *
  * N is the number of commits since the `vX.Y.0` tag of the newest stable minor (`v0.2.0` while `v0.2.1` is the newest
  * stable tag), so `alpha.11` is 11 commits past that release. The baseline is the minor's `.0` tag, not the newest tag,
@@ -253,7 +215,7 @@ export function nextMinor(version: string): string {
  * only grows as the branch grows, so a later commit never reuses a number, and a numeric identifier sorts correctly
  * under semver (`alpha.10` after `alpha.9`). It can't be zero-padded: semver forbids leading zeros in a numeric
  * identifier, so `alpha.011` is not a valid version and npm rejects it. The version sorts below the stable release it
- * leads up to.
+ * leads up to. It fails if that minor's `vX.Y.0` tag is missing or isn't an ancestor of HEAD: there is no fallback to a patch tag.
  *
  * It refuses a shallow clone: the count would be too low and could equal an alpha already on npm. (The release workflow
  * checks out with `fetch-depth: 0`.) `nextMinor` is a pre-1.0 rule; after 1.0 a breaking change needs a major, so
@@ -264,19 +226,20 @@ export function alphaVersion(cwd = ROOT): string {
   if (git(["rev-parse", "--is-shallow-repository"]) === "true") {
     throw new Error("This is a shallow clone, so the alpha number would be too low and could repeat one already published. Fetch the full history (fetch-depth: 0).");
   }
-  let tag: string;
-  try {
-    tag = git(["describe", "--tags", "--abbrev=0", "--match", "v*", "--exclude", "v*-*", "HEAD"]);
-  } catch {
-    throw new Error("No stable v* tag is reachable from HEAD, so there is no base for an alpha version. Fetch the tags (fetch-depth: 0).");
-  }
+  // The highest stable tag reachable from HEAD, not the nearest: a forward merge can make an older patch tag the nearest one.
+  const stable = git(["tag", "--list", "v*", "--merged", "HEAD"])
+    .split("\n")
+    .filter((t) => STABLE_TAG.test(t))
+    .sort((a, b) => compareVersions(a.slice(1), b.slice(1)));
+  const tag = stable.at(-1);
+  if (!tag) throw new Error("No stable v* tag is reachable from HEAD, so there is no base for an alpha version. Fetch the tags (fetch-depth: 0).");
   const [major, minor] = tag.slice(1).split(".");
-  let base = `v${major}.${minor}.0`;
+  const base = `v${major}.${minor}.0`;
   try {
     git(["rev-parse", "--verify", "--quiet", `refs/tags/${base}^{commit}`]);
     git(["merge-base", "--is-ancestor", base, "HEAD"]);
   } catch {
-    base = tag; // the minor's .0 tag isn't there or isn't an ancestor: count from the newest stable tag
+    throw new Error(`${base} is missing or isn't an ancestor of HEAD, so the alpha number has no base. Fetch the tags (fetch-depth: 0), or tag ${base}.`);
   }
   return `${nextMinor(tag.slice(1))}-alpha.${git(["rev-list", "--count", `${base}..HEAD`])}`;
 }
@@ -306,10 +269,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const sha = process.argv[4];
       if (!arg || !sha) throw new Error("Usage: release.ts tag-state vX.Y.Z SHA");
       console.log(tagState(arg, sha));
-    } else if (cmd === "npm-status") {
-      const version = process.argv[4];
-      if (!arg || !version) throw new Error("Usage: release.ts npm-status NAME VERSION");
-      console.log(npmStatus(arg, version));
+    } else if (cmd === "check-commit") {
+      const sha = process.argv[4];
+      if (!arg || !sha) throw new Error("Usage: release.ts check-commit X.Y.Z SHA");
+      console.log(`OK: ${checkCommit(arg, sha)}`);
     } else if (cmd === "notes") {
       if (!arg) throw new Error("Usage: release.ts notes vX.Y.Z");
       const version = arg.replace(/^v/, "");
@@ -323,7 +286,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       if (!arg) throw new Error("Usage: release.ts set-version X.Y.Z");
       setVersion(arg);
       console.log(`OK: ${releaseVersion()}`);
-    } else throw new Error("Usage: release.ts check [vX.Y.Z] | check-dispatch X.Y.Z SHA [mainRef] | tag-state vX.Y.Z SHA | npm-status NAME VERSION | notes vX.Y.Z | version | alpha-version | set-version X.Y.Z");
+    } else throw new Error("Usage: release.ts check [vX.Y.Z] | check-dispatch X.Y.Z SHA [mainRef] | tag-state vX.Y.Z SHA | check-commit X.Y.Z SHA | notes vX.Y.Z | version | alpha-version | set-version X.Y.Z");
   } catch (e) {
     console.error(`::error::${(e as Error).message}`);
     process.exit(1);

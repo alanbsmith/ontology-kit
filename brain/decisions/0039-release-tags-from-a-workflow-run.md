@@ -1,5 +1,5 @@
 ---
-summary: A workflow run creates the stable release tag with the owner's token, gated by approval of the `release` environment, instead of the owner pushing the tag from a laptop.
+summary: A workflow run creates the stable release tag with the owner's token, gated by approval of the `release-tag` environment, instead of the owner pushing the tag from a laptop.
 status: proposed
 decided-by: owner
 date: 2026-12-06
