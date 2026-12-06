@@ -188,6 +188,13 @@ describe("mergedPrs", () => {
     assert.deepEqual(found.map((p) => p.number), [3, 10, 12, 13, 14]);
   });
 
+  it("keeps a fork's PR even when its head branch is named like an upstream base", () => {
+    const own = { ...pr(3, "topic-a", "prerelease/alpha"), base: { ref: "prerelease/alpha", repo: { full_name: "o/r" } } };
+    const fork = { ...pr(5, "prerelease/alpha", "main"), head: { ref: "prerelease/alpha", repo: { full_name: "someone/fork" } } };
+    const found = mergedPrs("v1", "HEAD", sources({ c1: [own, fork] }));
+    assert.deepEqual(found.map((p) => p.number), [3, 5]);
+  });
+
   it("keeps an integration branch's PR when its commits have no PRs of their own", () => {
     const found = mergedPrs("v1", "HEAD", sources({ c1: [pr(9, "serving", "main")], c2: [pr(9, "serving", "main")] }));
     assert.deepEqual(found.map((p) => p.number), [9]);

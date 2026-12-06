@@ -161,11 +161,13 @@ export function mergedPrs(from: string, to: string, sources: PrSources = realSou
       if (pr.merged_at) byNumber.set(pr.number, pr);
     }
   }
-  const bases = new Set([...byNumber.values()].map((pr) => pr.base?.ref).filter((ref) => ref !== undefined));
+  // A branch is its repository and its name: a fork's `prerelease/alpha` isn't this repo's.
+  const branch = (b: ApiPr["head"]) => (b ? `${b.repo?.full_name ?? ""}:${b.ref}` : undefined);
+  const bases = new Set([...byNumber.values()].map((pr) => branch(pr.base)));
   const release = (pr: ApiPr) =>
     pr.head?.ref === "merge/prerelease-alpha-into-main" && !!pr.head.repo && pr.head.repo.full_name === pr.base?.repo?.full_name;
   return [...byNumber.values()]
-    .filter((pr) => !(pr.head && (bases.has(pr.head.ref) || release(pr))))
+    .filter((pr) => !(pr.head && (bases.has(branch(pr.head)) || release(pr))))
     .map((pr) => ({ number: pr.number, title: pr.title, body: pr.body, url: pr.html_url, author: pr.user.login }));
 }
 
