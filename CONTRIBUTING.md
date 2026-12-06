@@ -336,7 +336,7 @@ npm can configure a trusted publisher only for a package that already exists, so
 
    ```bash
    uid=$(gh api user --jq .id)   # the required reviewer of `release` and `release-tag`
-   jq -n --argjson uid "$uid" '{prevent_self_review: false, reviewers: [{type: "User", id: $uid}], deployment_branch_policy: {protected_branches: false, custom_branch_policies: true}}' |
+   jq -n --argjson uid "$uid" '{reviewers: [{type: "User", id: $uid}], deployment_branch_policy: {protected_branches: false, custom_branch_policies: true}}' |
      gh api -X PUT repos/alanbsmith/ontology-kit/environments/release --input -
    gh api -X POST repos/alanbsmith/ontology-kit/environments/release/deployment-branch-policies -f name='v*' -f type=tag
    gh api -X POST repos/alanbsmith/ontology-kit/environments/release/deployment-branch-policies -f name='prerelease/alpha' -f type=branch
@@ -356,7 +356,7 @@ npm can configure a trusted publisher only for a package that already exists, so
    The tag job of the [release workflow](#cutting-a-release) needs its own `release-tag` environment, which allows only `main`, requires a reviewer and holds `RELEASE_TOKEN` (Contents read and write, this repository only): a fine-grained personal access token scoped to this repository. Create the environment first, as above, because a run that names a missing environment creates it with no limits.:
 
    ```bash
-   jq -n --argjson uid "$uid" '{prevent_self_review: false, reviewers: [{type: "User", id: $uid}], deployment_branch_policy: {protected_branches: false, custom_branch_policies: true}}' |
+   jq -n --argjson uid "$uid" '{reviewers: [{type: "User", id: $uid}], deployment_branch_policy: {protected_branches: false, custom_branch_policies: true}}' |
      gh api -X PUT repos/alanbsmith/ontology-kit/environments/release-tag --input -
    gh api -X POST repos/alanbsmith/ontology-kit/environments/release-tag/deployment-branch-policies -f name=main -f type=branch
    gh secret set RELEASE_TOKEN --env release-tag --repo alanbsmith/ontology-kit
