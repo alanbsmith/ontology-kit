@@ -24,7 +24,7 @@ on:
         type: string
         required: false
       ref:
-        description: The commit, branch or tag to release when a version is given (it must be on main)
+        description: The branch or full commit SHA to release when a version is given (it must be on main)
         type: string
         default: main
       dry-run:
@@ -80,21 +80,34 @@ jobs:
           fi
           if [ "$EVENT" = workflow_dispatch ] && [ -n "$VERSION_INPUT" ]; then
             # A run with a version checks a commit and, with dry-run off, tags it. It never publishes: the tag it creates
-            # starts the tag run. The ref is fetched and checked out here, so the checks read that commit's files.
-            if [ "$alpha" = true ] || [ "$REF_TYPE" = tag ]; then
-              echo "::error::Run Release with a version from main, not from a tag or prerelease/alpha."
+            # starts the tag run. Nothing from that commit runs here: this job's own checkout (main) reads its files as data.
+            if [ "$REF_TYPE" != branch ] || [ "$REF_NAME" != main ]; then
+              echo "::error::Run Release with a version from main (even as a dry run), not from ${REF_NAME}."
               exit 1
             fi
-            if ! printf '%s' "$REF_INPUT" | grep -Eq '^[A-Za-z0-9._/][A-Za-z0-9._/-]*$'; then
-              echo "::error::ref must be a branch, tag or commit name."
+            if ! printf '%s' "$VERSION_INPUT" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+              echo "::error::version must be a stable X.Y.Z."
               exit 1
             fi
+            # Fetch main by its full name: a tag called main must never stand in for the branch.
             git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
-            git fetch --no-tags origin "$REF_INPUT"
-            sha="$(git rev-parse "FETCH_HEAD^{commit}")"
-            git checkout --detach "$sha"
-            git fetch --tags origin
-            tag="$(node scripts/release.ts check-dispatch "$VERSION_INPUT" "$sha" origin/main | sed 's/^OK: //')"
+            if printf '%s' "$REF_INPUT" | grep -Eq '^[0-9a-f]{40}$'; then
+              sha="$(git rev-parse --verify "${REF_INPUT}^{commit}")" || { echo "::error::${REF_INPUT} is not a commit on main."; exit 1; }
+            elif printf '%s' "$REF_INPUT" | grep -Eq '^[A-Za-z0-9._/][A-Za-z0-9._/-]*$'; then
+              git fetch --no-tags origin "+refs/heads/${REF_INPUT}:refs/remotes/origin/${REF_INPUT}" || { echo "::error::${REF_INPUT} is not a branch."; exit 1; }
+              sha="$(git rev-parse --verify "refs/remotes/origin/${REF_INPUT}^{commit}")"
+            else
+              echo "::error::ref must be a branch name or a full 40-character commit SHA."
+              exit 1
+            fi
+            if ! git merge-base --is-ancestor "$sha" refs/remotes/origin/main; then
+              echo "::error::The commit ${sha} (${REF_INPUT}) is not on main. A release is what was merged and reviewed."
+              exit 1
+            fi
+            # Check out the target's files into a separate folder only now. Its code is never run or installed here: this
+            # checkout's own scripts/release.ts reads its package.json files and changelog and checks the tag state.
+            git worktree add --detach target "$sha"
+            tag="$(node scripts/release.ts check-dispatch "$VERSION_INPUT" "$sha" refs/remotes/origin/main target | sed 's/^OK: //')"
             {
               echo "version=$VERSION_INPUT"
               echo "tag=$tag"
@@ -124,8 +137,8 @@ jobs:
           if [ "$REF_TYPE" = tag ]; then
             tag="$REF_NAME"
             # The tag must be on main: a release is what was merged and reviewed.
-            git fetch --no-tags origin main
-            if ! git merge-base --is-ancestor HEAD FETCH_HEAD; then
+            git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+            if ! git merge-base --is-ancestor HEAD refs/remotes/origin/main; then
               if [ "$dry_run" = false ]; then
                 echo "::error::The tagged commit is not on main."
                 exit 1

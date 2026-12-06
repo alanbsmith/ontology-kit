@@ -128,6 +128,9 @@ describe("release by workflow run", () => {
       assert.throws(() => tagState("v0.2.0", ahead, root), /never moves a tag/);
       git("tag", "light", ahead);
       assert.equal(tagState("light", ahead, root), "at-commit");
+      // A tag on a tree isn't a missing tag; it's an error.
+      git("tag", "on-tree", "HEAD^{tree}");
+      assert.throws(() => tagState("on-tree", sha, root), /doesn't point at a commit/);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

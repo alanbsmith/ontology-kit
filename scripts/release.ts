@@ -3,7 +3,7 @@
  *
  *   node scripts/release.ts check [vX.Y.Z]   All four packages have the same version (and it matches the tag, if given),
  *                                            and docs/CHANGELOG.md has a dated entry for it. Only a stable `vX.Y.Z` tag is accepted: alphas are never tagged.
- *   node scripts/release.ts check-dispatch X.Y.Z SHA [mainRef]
+ *   node scripts/release.ts check-dispatch X.Y.Z SHA [mainRef [rootDir]]
  *                                            What a run started with a version input must pass before it tags SHA: see `checkDispatch`.
  *   node scripts/release.ts notes <vX.Y.Z>   Prints the GitHub release notes: that changelog entry, formatted for a release page.
  *   node scripts/release.ts version          Prints the package version.
@@ -114,22 +114,29 @@ export function check(tag?: string, root = ROOT): string {
  */
 export function tagState(tag: string, sha: string, cwd = ROOT): "missing" | "at-commit" {
   const git = (args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  try {
+    git(["rev-parse", "--verify", "--quiet", `refs/tags/${tag}`]);
+  } catch {
+    return "missing";
+  }
+  // The tag exists, so anything that stops it peeling to a commit is an error, not a missing tag.
   let target: string;
   try {
     target = git(["rev-parse", "--verify", "--quiet", `refs/tags/${tag}^{commit}`]);
   } catch {
-    return "missing";
+    throw new Error(`The tag ${tag} exists but doesn't point at a commit. A release never moves a tag.`);
   }
   if (target !== sha) throw new Error(`The tag ${tag} already exists and points at ${target}, not ${sha}. A release never moves a tag.`);
   return "at-commit";
 }
 
 /**
- * Throws unless a release run started with a `version` input can tag `sha`: the version is a plain X.Y.Z, the working copy is at
- * `sha`, `sha` is on `mainRef`, the packages and the changelog agree with the version (see `check`), and the tag doesn't exist
- * yet or already points at `sha`. Returns the tag's name.
+ * Throws unless a release run started with a `version` input can tag `sha`: the version is a plain X.Y.Z, `root` is a checkout at
+ * `sha`, `sha` is on `mainRef`, the packages and the changelog in `root` agree with the version (see `check`), and the tag doesn't
+ * exist yet or already points at `sha`. Returns the tag's name. It only reads files from `root`; the workflow runs it from its own
+ * revision against a checkout of the commit to release, so no code from that commit runs.
  */
-export function checkDispatch(version: string, sha: string, mainRef = "origin/main", root = ROOT): string {
+export function checkDispatch(version: string, sha: string, mainRef = "refs/remotes/origin/main", root = ROOT): string {
   if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error(`"${version}" isn't a stable version (X.Y.Z). Only stable releases are tagged.`);
   const git = (args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
   const head = git(["rev-parse", "HEAD"]);
@@ -209,9 +216,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
     if (cmd === "check") console.log(`OK: ${check(arg)}`);
     else if (cmd === "check-dispatch") {
-      const [, , , sha, mainRef] = process.argv;
-      if (!arg || !sha) throw new Error("Usage: release.ts check-dispatch X.Y.Z SHA [mainRef]");
-      console.log(`OK: ${checkDispatch(arg, sha, mainRef)}`);
+      const [, , , sha, mainRef, root] = process.argv;
+      if (!arg || !sha) throw new Error("Usage: release.ts check-dispatch X.Y.Z SHA [mainRef [rootDir]]");
+      console.log(`OK: ${checkDispatch(arg, sha, mainRef, root)}`);
     } else if (cmd === "notes") {
       if (!arg) throw new Error("Usage: release.ts notes vX.Y.Z");
       const version = arg.replace(/^v/, "");
@@ -225,7 +232,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       if (!arg) throw new Error("Usage: release.ts set-version X.Y.Z");
       setVersion(arg);
       console.log(`OK: ${releaseVersion()}`);
-    } else throw new Error("Usage: release.ts check [vX.Y.Z] | check-dispatch X.Y.Z SHA | notes vX.Y.Z | version | alpha-version | set-version X.Y.Z");
+    } else throw new Error("Usage: release.ts check [vX.Y.Z] | check-dispatch X.Y.Z SHA [mainRef [rootDir]] | notes vX.Y.Z | version | alpha-version | set-version X.Y.Z");
   } catch (e) {
     console.error(`::error::${(e as Error).message}`);
     process.exit(1);
