@@ -2,7 +2,7 @@
 #   Tag:        git tag -a vX.Y.Z -m vX.Y.Z <sha> && git push origin refs/tags/vX.Y.Z      (stable: `latest`)
 #   Tag by run: Actions > Release > Run workflow from main with `version` set and dry-run off. It checks that commit (`ref`, a
 #               branch or full SHA on main; main means the commit the run started on) without running any of its code, runs no CI and
-#               packs nothing, and, unless the tag is already on that commit, a job in the `release-tag` environment (you approve it) creates the annotated tag vX.Y.Z with the RELEASE_TOKEN
+#               packs nothing, and, unless the tag is already on that commit, a job in the `release-tag` environment (it needs approval) creates the annotated tag vX.Y.Z with the RELEASE_TOKEN
 #               secret. It publishes nothing: the tag it pushes starts the tag run above, which publishes, with its own approval.
 #   Alpha:      a push to prerelease/alpha publishes X.Y.0-alpha.N under the `alpha` dist-tag, never `latest`
 #               (the version is computed at publish time and never committed; see scripts/release.ts alpha-version)
@@ -329,11 +329,11 @@ jobs:
           retention-days: 7 # after that, re-run all jobs (not just the failed ones) to build the tarballs again
 
   # The only job with RELEASE_TOKEN, and the only one that creates a tag. It runs for a dispatch with a version and dry-run off,
-  # after verify passed and when the tag doesn't exist yet, in the `release-tag` environment (only `main` may deploy to it), so the owner
-  # approves it. It checks out no code and installs nothing: two API calls make the annotated tag at the commit verify checked.
+  # after verify passed and when the tag doesn't exist yet, in the `release-tag` environment (only `main` may deploy to it), so it
+  # needs approval. It checks out no code and installs nothing: two API calls make the annotated tag at the commit verify checked.
   # It never moves or deletes a tag. It publishes nothing: the tag it pushes starts the tag run, which runs CI and
-  # publishes with its own approval. A tag created with the default GITHUB_TOKEN would start no run, so the token is
-  # the owner's (a fine-grained PAT, Contents read and write, this repository only).
+  # publishes with its own approval. A tag created with the default GITHUB_TOKEN would start no run, so a separate
+  # repository-scoped token is used (a fine-grained PAT, Contents read and write, this repository only).
   tag:
     name: Create the release tag
     needs: verify

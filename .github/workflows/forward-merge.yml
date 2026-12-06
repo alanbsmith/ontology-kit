@@ -1,7 +1,7 @@
 # Keeps prerelease/alpha in sync with main: every push to main is merged forward into it (a merge commit, never a
 # squash, so the branches don't diverge). If the merge conflicts, a pull request is opened for a person to resolve.
 # It needs a secret, FORWARD_MERGE_TOKEN: a fine-grained PAT with contents, pull-requests and workflows write access
-# whose owner may bypass the prerelease/alpha ruleset. A push made with the default GITHUB_TOKEN starts no other
+# that may push to prerelease/alpha. A push made with the default GITHUB_TOKEN starts no other
 # workflow, so that push would get no CI and no alpha release. The secret belongs to the forward-merge environment,
 # which only main may deploy to, so a copy of this workflow run from another branch can't read it.
 # See CONTRIBUTING.md ("Alpha releases").
