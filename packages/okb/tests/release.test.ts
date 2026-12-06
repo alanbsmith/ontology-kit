@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
-import { changelogEntry, check, checkDispatch, tagState, packageVersions, releaseVersion } from "../../../scripts/release.ts";
+import { changelogEntry, check, checkDispatch, compareVersions, distTagConflict, distTagFor, npmStatus, tagState, packageVersions, releaseVersion } from "../../../scripts/release.ts";
 import { PACKAGE_VERSION } from "../src/version.ts";
 
 const PKG = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -62,6 +62,7 @@ describe("release checks", () => {
       ["tag mismatch", ["0.2.0", "0.2.0", "0.2.0", "0.2.0"], LOG, "v0.1.0"],
       ["no entry", ["0.3.0", "0.3.0", "0.3.0", "0.3.0"], LOG, "v0.3.0"],
       ["unreleased", ["0.2.0", "0.2.0", "0.2.0", "0.2.0"], LOG.replace("(2030-01-02)", "(unreleased)"), "v0.2.0"],
+      ["undated", ["0.2.0", "0.2.0", "0.2.0", "0.2.0"], LOG.replace(" (2030-01-02)", ""), "v0.2.0"],
       ["empty entry", ["0.2.0", "0.2.0", "0.2.0", "0.2.0"], LOG.replace("New things.\n\n#### Added\n\n- A thing.\n\n", ""), "v0.2.0"],
     ];
     for (const [label, versions, log, tag] of bad) {
@@ -139,9 +140,9 @@ describe("release by workflow run", () => {
   it("accepts a version on main whose packages and changelog agree, and a rerun after the tag exists", () => {
     const { root, sha } = repoFixture();
     try {
-      assert.equal(checkDispatch("0.2.0", sha, "main", root), "v0.2.0");
+      assert.deepEqual(checkDispatch("0.2.0", sha, "main", root), { tag: "v0.2.0", state: "missing" });
       execFileSync("git", ["tag", "-a", "v0.2.0", "-m", "v0.2.0"], { cwd: root });
-      assert.equal(checkDispatch("0.2.0", sha, "main", root), "v0.2.0");
+      assert.deepEqual(checkDispatch("0.2.0", sha, "main", root), { tag: "v0.2.0", state: "at-commit" });
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -150,18 +151,66 @@ describe("release by workflow run", () => {
   it("refuses a bad version input, a version the packages don't have, a commit off main, a moved checkout and a tag elsewhere", () => {
     const { root, sha, ahead } = repoFixture();
     try {
-      for (const bad of ["", "v0.2.0", "0.2", "0.2.0-alpha.1", "0.2.0 "]) {
+      for (const bad of ["", "v0.2.0", "0.2", "0.2.0-alpha.1", "0.2.0 ", "0.2.0\n", "0.1.0\n0.2.0", "0.2.0\n0.2.1"]) {
         assert.throws(() => checkDispatch(bad, sha, "main", root), /isn't a stable version/, bad);
       }
       assert.throws(() => checkDispatch("0.1.0", sha, "main", root), /expected v0.2.0/);
-      assert.throws(() => checkDispatch("0.2.0", ahead, "main", root), /working copy is at/);
-      execFileSync("git", ["switch", "-q", "feature"], { cwd: root });
       assert.throws(() => checkDispatch("0.2.0", ahead, "main", root), /not on main/);
-      execFileSync("git", ["switch", "-q", "main"], { cwd: root });
       execFileSync("git", ["tag", "v0.2.0", ahead], { cwd: root });
       assert.throws(() => checkDispatch("0.2.0", sha, "main", root), /never moves a tag/);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
+  });
+});
+
+describe("the commit's files are read as data", () => {
+  it("checks the packages and changelog of the commit, whatever the working copy holds", () => {
+    const { root, sha } = repoFixture();
+    try {
+      // The working copy drifts after the commit: the check still reads the commit.
+      writeFileSync(join(root, "packages/okb/package.json"), JSON.stringify({ name: "@ontology-kit/okb", version: "9.9.9" }));
+      writeFileSync(join(root, "docs", "CHANGELOG.md"), "# Changelog\n");
+      assert.equal(checkDispatch("0.2.0", sha, "main", root).tag, "v0.2.0");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("dist-tags and the registry", () => {
+  it("orders versions as semver does", () => {
+    const ordered = ["0.4.0-alpha.2", "0.4.0-alpha.10", "0.4.0-alpha.x", "0.4.0-beta.1", "0.4.0", "0.4.1", "0.10.0", "1.0.0"];
+    for (let i = 0; i < ordered.length - 1; i++) {
+      assert.ok(compareVersions(ordered[i], ordered[i + 1]) < 0, `${ordered[i]} < ${ordered[i + 1]}`);
+      assert.ok(compareVersions(ordered[i + 1], ordered[i]) > 0);
+    }
+    assert.equal(compareVersions("1.2.3", "1.2.3"), 0);
+    assert.throws(() => compareVersions("1.2", "1.2.3"), /not a semver/);
+  });
+
+  it("names the dist-tag each kind of version publishes under", () => {
+    assert.equal(distTagFor("0.4.0-alpha.3"), "alpha");
+    assert.equal(distTagFor("0.4.0-rc.1"), "next");
+    assert.equal(distTagFor("0.4.0"), "latest");
+  });
+
+  it("refuses an alpha that would move alpha backward, or that a stable release has passed, and a stable one that would move latest back", () => {
+    const entry = (tags: Record<string, string>, versions: string[] = []) => ({ "dist-tags": tags, versions });
+    assert.equal(distTagConflict("0.4.0-alpha.5", entry({ alpha: "0.4.0-alpha.4", latest: "0.3.0" })), undefined);
+    assert.match(distTagConflict("0.4.0-alpha.5", entry({ alpha: "0.4.0-alpha.9", latest: "0.3.0" }))!, /alpha dist-tag is at 0.4.0-alpha.9/);
+    assert.match(distTagConflict("0.4.0-alpha.5", entry({ alpha: "0.4.0-alpha.4", latest: "0.4.0" }))!, /latest dist-tag is at 0.4.0/);
+    assert.match(distTagConflict("0.3.0", entry({ latest: "0.3.1" }))!, /latest dist-tag/);
+    assert.equal(distTagConflict("0.3.2", entry({ latest: "0.3.1" })), undefined);
+    // A version the registry already has is skipped, so it never conflicts; a package that isn't published has no tags.
+    assert.equal(distTagConflict("0.4.0-alpha.5", entry({ alpha: "0.4.0-alpha.9" }, ["0.4.0-alpha.5"])), undefined);
+    assert.equal(distTagConflict("0.4.0-alpha.5", undefined), undefined);
+  });
+
+  it("reports published, missing, or a conflict from a registry entry", () => {
+    assert.equal(npmStatus("x", "0.4.0", undefined), "missing");
+    assert.equal(npmStatus("x", "0.4.0", { versions: ["0.4.0"], "dist-tags": { latest: "0.5.0" } }), "published");
+    assert.equal(npmStatus("x", "0.4.0", { versions: ["0.3.0"], "dist-tags": { latest: "0.3.0" } }), "missing");
+    assert.throws(() => npmStatus("x", "0.4.0", { versions: ["0.5.0"], "dist-tags": { latest: "0.5.0" } }), /x: .*backward/);
   });
 });
