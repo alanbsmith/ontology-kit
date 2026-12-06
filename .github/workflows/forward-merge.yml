@@ -39,11 +39,11 @@ jobs:
           fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: prerelease/alpha
-          # Both histories for the merge, and the tags for the check below.
+          # The full ref: a tag with the same short name must never stand in for the branch.
+          ref: refs/heads/prerelease/alpha
+          # Both histories for the merge, and the tags for the check below. The checkout uses the default read-only
+          # GITHUB_TOKEN; FORWARD_MERGE_TOKEN goes only to the steps that push or open a pull request.
           fetch-depth: 0
-          token: ${{ secrets.FORWARD_MERGE_TOKEN }}
-          # The token isn't left in .git/config; the pushes below pass it explicitly.
           persist-credentials: false
       - name: Merge main
         id: merge
@@ -65,7 +65,7 @@ jobs:
           remote_git() {
             GIT_AUTH_HEADER="AUTHORIZATION: basic ${auth}" git --config-env="http.https://github.com/.extraheader=GIT_AUTH_HEADER" "$@"
           }
-          remote_git fetch --no-tags "$remote" main
+          remote_git fetch --no-tags "$remote" +refs/heads/main:refs/remotes/origin/main
           if git merge-base --is-ancestor "$MAIN_SHA" HEAD; then
             echo "prerelease/alpha already has ${MAIN_SHA}."
             exit 0
@@ -103,13 +103,13 @@ jobs:
               echo "::error::git merge failed without a conflict (see its output above)."
               exit 1
             fi
-            if remote_git push "$remote" HEAD:prerelease/alpha; then
+            if remote_git push "$remote" HEAD:refs/heads/prerelease/alpha; then
               exit 0
             fi
             echo "The push was rejected (attempt ${attempt}); refetching prerelease/alpha."
             git reset --hard -q HEAD^
-            remote_git fetch --no-tags "$remote" prerelease/alpha
-            git reset --hard -q FETCH_HEAD
+            remote_git fetch --no-tags "$remote" +refs/heads/prerelease/alpha:refs/remotes/origin/prerelease/alpha
+            git reset --hard -q refs/remotes/origin/prerelease/alpha
             if git merge-base --is-ancestor "$MAIN_SHA" HEAD; then
               echo "prerelease/alpha already has ${MAIN_SHA}."
               exit 0
