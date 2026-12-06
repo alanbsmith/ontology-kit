@@ -1,23 +1,5 @@
 #!/usr/bin/env node
 /** okb: command-line interface. Run `okb help` for usage. */
-import { OkbError } from "@ontology-kit/reader";
-import { COMMANDS } from "./commands.ts";
-import { asksForHelp, isParseError, leadingGlobals } from "./command-table.ts";
-import { runCommand } from "./runner.ts";
-import { SYMBOL } from "./render.ts";
+import { main } from "./main.ts";
 
-async function main(argv: string[]) {
-  // Global options (-C, --json) may come before the command; they also work after it.
-  const { globals, rest } = leadingGlobals(argv);
-  const words = asksForHelp(rest) ? ["help"] : rest;
-  await runCommand(COMMANDS, words, globals);
-}
-
-try {
-  await main(process.argv.slice(2));
-} catch (e) {
-  if (e instanceof OkbError || isParseError(e)) {
-    console.error(`${SYMBOL.error} ${(e as Error).message}`);
-    process.exitCode = 2;
-  } else throw e;
-}
+await main(process.argv.slice(2));
