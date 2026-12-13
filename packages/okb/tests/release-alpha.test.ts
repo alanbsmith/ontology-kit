@@ -126,4 +126,40 @@ describe("alpha versions", () => {
     assert.match(readFileSync(join(root, "packages/okb/package.json"), "utf8"), /"x": "0\.2\.0"/);
     assert.throws(() => setVersion("nope", root), /not a semver/);
   });
+
+  it("uses the highest stable tag reachable, not the nearest", () => {
+    const root = repo();
+    commit(root, "base");
+    git(root, "tag", "-a", "v0.3.0", "-m", "v0.3.0");
+    git(root, "switch", "-q", "-c", "hotfix");
+    commit(root, "old line");
+    git(root, "tag", "-a", "v0.2.9", "-m", "v0.2.9");
+    git(root, "switch", "-q", "main");
+    git(root, "merge", "-q", "--no-ff", "-m", "merge hotfix", "hotfix");
+    // v0.2.9 is on the side branch merged last, but v0.3.0 is the highest reachable: the alpha leads to 0.4.0, not 0.3.0.
+    assert.match(alphaVersion(root), /^0\.4\.0-alpha\.\d+$/);
+  });
+
+  it("fails when the minor's .0 tag is missing or isn't an ancestor, with no fallback to a patch tag", () => {
+    const root = repo();
+    commit(root, "base");
+    git(root, "switch", "-q", "-c", "patch");
+    commit(root, "patch work");
+    git(root, "tag", "-a", "v0.3.1", "-m", "v0.3.1");
+    assert.throws(() => alphaVersion(root), /v0\.3\.0 is missing/);
+    git(root, "switch", "-q", "main");
+    commit(root, "elsewhere");
+    git(root, "tag", "-a", "v0.3.0", "-m", "v0.3.0");
+    git(root, "merge", "-q", "--no-ff", "-m", "merge patch", "patch");
+    assert.match(alphaVersion(root), /^0\.4\.0-alpha\.\d+$/);
+    const other = repo();
+    commit(other, "base");
+    git(other, "switch", "-q", "-c", "side");
+    commit(other, "side");
+    git(other, "tag", "-a", "v0.3.0", "-m", "v0.3.0");
+    git(other, "switch", "-q", "main");
+    commit(other, "main work");
+    git(other, "tag", "-a", "v0.3.1", "-m", "v0.3.1");
+    assert.throws(() => alphaVersion(other), /v0\.3\.0 is missing or isn't an ancestor/);
+  });
 });

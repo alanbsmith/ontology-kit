@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
-import { changelogEntry, check, packageVersions, releaseVersion } from "../../../scripts/release.ts";
+import { changelogEntry, check, checkCommit, checkDispatch, compareVersions, tagState, packageVersions, releaseVersion } from "../../../scripts/release.ts";
 import { PACKAGE_VERSION } from "../src/version.ts";
 
 const PKG = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -55,6 +55,17 @@ describe("release checks", () => {
     }
   });
 
+  it("rejects two manifests that declare the same package name, which would hide a version mismatch", () => {
+    const root = fixture(["0.1.0", "0.2.0", "0.2.0", "0.2.0"], LOG);
+    try {
+      writeFileSync(join(root, "packages/mcp/package.json"), JSON.stringify({ name: "@ontology-kit/reader", version: "0.2.0" }));
+      assert.throws(() => packageVersions(root), /packages\/mcp\/package\.json repeats the package name @ontology-kit\/reader/);
+      assert.throws(() => check("v0.2.0", root), /repeats the package name/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it("fails on differing versions, a wrong tag, a missing entry or an unreleased one", () => {
     const bad: [string, [string, string, string, string], string, string | undefined][] = [
       ["versions differ", ["0.2.0", "0.2.0", "0.2.0", "0.1.0"], LOG, "v0.2.0"],
@@ -62,6 +73,7 @@ describe("release checks", () => {
       ["tag mismatch", ["0.2.0", "0.2.0", "0.2.0", "0.2.0"], LOG, "v0.1.0"],
       ["no entry", ["0.3.0", "0.3.0", "0.3.0", "0.3.0"], LOG, "v0.3.0"],
       ["unreleased", ["0.2.0", "0.2.0", "0.2.0", "0.2.0"], LOG.replace("(2030-01-02)", "(unreleased)"), "v0.2.0"],
+      ["undated", ["0.2.0", "0.2.0", "0.2.0", "0.2.0"], LOG.replace(" (2030-01-02)", ""), "v0.2.0"],
       ["empty entry", ["0.2.0", "0.2.0", "0.2.0", "0.2.0"], LOG.replace("New things.\n\n#### Added\n\n- A thing.\n\n", ""), "v0.2.0"],
     ];
     for (const [label, versions, log, tag] of bad) {
@@ -96,5 +108,97 @@ describe("release checks", () => {
       assert.equal(pkg.scripts.prepublishOnly, "node ../../scripts/publish-guard.ts", dir);
     }
     assert.throws(() => execFileSync(process.execPath, [join(REPO, "scripts", "publish-guard.ts")], { stdio: "pipe" }), /Don't publish a package folder/);
+  });
+});
+
+/** A git repo with the fixture's files committed on `main`, with a `feature` branch one commit ahead. */
+function repoFixture(version = "0.2.0"): { root: string; sha: string; ahead: string } {
+  const root = fixture([version, version, version, version], LOG);
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+  git("init", "-q", "-b", "main");
+  git("config", "user.email", "t@example.com");
+  git("config", "user.name", "T");
+  git("config", "commit.gpgsign", "false");
+  git("add", ".");
+  git("commit", "-q", "-m", "release");
+  const sha = git("rev-parse", "HEAD");
+  git("switch", "-q", "-c", "feature");
+  git("commit", "-q", "--allow-empty", "-m", "off main");
+  const ahead = git("rev-parse", "HEAD");
+  git("switch", "-q", "main");
+  return { root, sha, ahead };
+}
+
+describe("release by workflow run", () => {
+  it("tells a missing tag from one already on the commit, and never accepts one elsewhere", () => {
+    const { root, sha, ahead } = repoFixture();
+    try {
+      const git = (...args: string[]) => execFileSync("git", args, { cwd: root, stdio: "pipe" });
+      assert.equal(tagState("v0.2.0", sha, root), "missing");
+      git("tag", "-a", "v0.2.0", "-m", "v0.2.0");
+      assert.equal(tagState("v0.2.0", sha, root), "at-commit");
+      assert.throws(() => tagState("v0.2.0", ahead, root), /never moves a tag/);
+      git("tag", "light", ahead);
+      assert.equal(tagState("light", ahead, root), "at-commit");
+      // A tag on a tree isn't a missing tag; it's an error.
+      git("tag", "on-tree", "HEAD^{tree}");
+      assert.throws(() => tagState("on-tree", sha, root), /doesn't point at a commit/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("accepts a version on main whose packages and changelog agree, and a rerun after the tag exists", () => {
+    const { root, sha } = repoFixture();
+    try {
+      assert.deepEqual(checkDispatch("0.2.0", sha, "main", root), { tag: "v0.2.0", state: "missing" });
+      execFileSync("git", ["tag", "-a", "v0.2.0", "-m", "v0.2.0"], { cwd: root });
+      assert.deepEqual(checkDispatch("0.2.0", sha, "main", root), { tag: "v0.2.0", state: "at-commit" });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("refuses a bad version input, a version the packages don't have, a commit off main, a moved checkout and a tag elsewhere", () => {
+    const { root, sha, ahead } = repoFixture();
+    try {
+      for (const bad of ["", "v0.2.0", "0.2", "0.2.0-alpha.1", "0.2.0 ", "0.2.0\n", "0.1.0\n0.2.0", "0.2.0\n0.2.1"]) {
+        assert.throws(() => checkDispatch(bad, sha, "main", root), /isn't a stable version/, bad);
+      }
+      assert.throws(() => checkDispatch("0.1.0", sha, "main", root), /expected v0.2.0/);
+      assert.throws(() => checkDispatch("0.2.0", ahead, "main", root), /not on main/);
+      execFileSync("git", ["tag", "v0.2.0", ahead], { cwd: root });
+      assert.throws(() => checkDispatch("0.2.0", sha, "main", root), /never moves a tag/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("semver order", () => {
+  it("orders versions as semver does", () => {
+    const ordered = ["0.4.0-alpha.2", "0.4.0-alpha.10", "0.4.0-alpha.x", "0.4.0-beta.1", "0.4.0", "0.4.1", "0.10.0", "1.0.0"];
+    for (let i = 0; i < ordered.length - 1; i++) {
+      assert.ok(compareVersions(ordered[i], ordered[i + 1]) < 0, `${ordered[i]} < ${ordered[i + 1]}`);
+      assert.ok(compareVersions(ordered[i + 1], ordered[i]) > 0);
+    }
+    assert.equal(compareVersions("1.2.3", "1.2.3"), 0);
+    assert.throws(() => compareVersions("1.2", "1.2.3"), /not a semver/);
+  });
+});
+
+describe("the commit's files are read as data", () => {
+  it("checks the packages and changelog of the commit, whatever the working copy holds", () => {
+    const { root, sha } = repoFixture();
+    try {
+      // The working copy drifts after the commit: the check still reads the commit.
+      writeFileSync(join(root, "packages/okb/package.json"), JSON.stringify({ name: "@ontology-kit/okb", version: "9.9.9" }));
+      writeFileSync(join(root, "docs", "CHANGELOG.md"), "# Changelog\n");
+      assert.equal(checkCommit("0.2.0", sha, root), "v0.2.0");
+      assert.throws(() => checkCommit("0.2.0\n", sha, root), /isn't a stable version/);
+      assert.throws(() => checkCommit("0.3.0", sha, root), /expected v0\.2\.0/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
