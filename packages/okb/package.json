@@ -61,7 +61,7 @@
     "example": "node examples/build-wine.ts && node examples/build-espresso.ts",
     "typecheck": "tsc",
     "bench": "node scripts/bench-scale.ts",
-    "test": "node --test --test-concurrency=1 \"tests/*.test.ts\"",
+    "test": "node --test --test-concurrency=1 tests/misc.test.ts tests/package.test.ts tests/reader-package.test.ts && node --test \"tests/!(misc|package|reader-package).test.ts\"",
     "build": "pnpm --filter @ontology-kit/reader run build && rm -rf dist && tsc -p tsconfig.build.json && node ../../scripts/rewrite-dts.ts",
     "prepack": "npm run build",
     "prepublishOnly": "node ../../scripts/publish-guard.ts"

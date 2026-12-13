@@ -17,7 +17,7 @@ const DIR = join(ROOT, "examples", "espresso");
 // Every date okb records in the example is this day, so rebuilding gives identical files on any day.
 const EXAMPLE_DATE = "2026-09-23";
 
-buildTutorial({
+await buildTutorial({
   dir: DIR,
   date: EXAMPLE_DATE,
   transcript: {
